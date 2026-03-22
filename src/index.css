@@ -1,0 +1,297 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  html.dark body {
+    background-color: #0f172a;
+    color: #f1f5f9;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.25;
+  }
+
+  html.dark h1,
+  html.dark h2,
+  html.dark h3,
+  html.dark h4,
+  html.dark h5,
+  html.dark h6 { color: #f1f5f9; }
+
+  p { line-height: 1.6; }
+  img { max-width: 100%; height: auto; display: block; }
+  button { cursor: pointer; font-family: inherit; border: none; background: none; }
+  a { text-decoration: none; color: inherit; }
+  input, select, textarea { font-family: inherit; font-size: 14px; }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  html.dark ::-webkit-scrollbar-thumb { background: #334155; }
+  html.dark ::-webkit-scrollbar-thumb:hover { background: #475569; }
+}
+
+@layer components {
+
+  /* ── Buttons ──────────────────────────────────────── */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2
+           bg-slate-900 dark:bg-accent text-white font-semibold text-sm
+           px-5 py-2.5 rounded-xl
+           hover:bg-slate-800 dark:hover:bg-accent-hover active:scale-[0.97]
+           transition-all duration-150
+           disabled:opacity-50 disabled:cursor-not-allowed
+           whitespace-nowrap select-none shadow-md border border-slate-900 dark:border-transparent;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2
+           bg-white dark:bg-slate-800
+           text-slate-700 dark:text-slate-200
+           font-semibold text-sm
+           px-5 py-2.5 rounded-xl
+           border border-slate-200 dark:border-slate-700
+           hover:bg-slate-50 dark:hover:bg-slate-700
+           active:scale-[0.97] transition-all duration-150
+           whitespace-nowrap select-none;
+  }
+
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2
+           bg-transparent text-accent font-semibold text-sm
+           px-5 py-2.5 rounded-xl border-2 border-accent
+           hover:bg-accent hover:text-white
+           active:scale-[0.97] transition-all duration-150
+           whitespace-nowrap select-none;
+  }
+
+  /* ── Cards ───────────────────────────────────────── */
+  .card {
+    @apply bg-white dark:bg-slate-900
+           rounded-2xl
+           border border-slate-200 dark:border-slate-800
+           shadow-sm;
+  }
+
+  /* ── Inputs ──────────────────────────────────────── */
+  .input-field {
+    @apply w-full
+           border border-slate-200 dark:border-slate-700
+           rounded-xl px-4 py-3
+           text-sm text-slate-900 dark:text-white
+           bg-slate-50 dark:bg-slate-800/50
+           placeholder-slate-400 dark:placeholder-slate-500
+           focus:outline-none focus:border-blue-600 focus:bg-white dark:focus:bg-slate-800
+           focus:ring-4 focus:ring-blue-600/10
+           transition-all duration-200
+           appearance-none;
+  }
+
+  /* ── Badges ──────────────────────────────────────── */
+  .badge {
+    @apply inline-flex items-center gap-1
+           text-xs font-semibold
+           px-2.5 py-0.5 rounded-full
+           whitespace-nowrap;
+  }
+
+  /* ── Page wrapper ────────────────────────────────── */
+  .page-bg {
+    @apply min-h-screen bg-slate-50 dark:bg-slate-950;
+  }
+
+  /* ── Container ───────────────────────────────────── */
+  .container-main {
+    @apply max-w-site mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  /* ── Section styles ──────────────────────────────── */
+  .section-title {
+    @apply font-heading font-bold
+           text-2xl sm:text-3xl
+           text-slate-900 dark:text-white;
+  }
+
+  .section-sub {
+    @apply text-slate-500 dark:text-slate-400
+           text-sm sm:text-base mt-2;
+  }
+
+  /* ── Divider ─────────────────────────────────────── */
+  .divider {
+    @apply border-t border-slate-200 dark:border-slate-700;
+  }
+
+  /* ── Stats card ──────────────────────────────────── */
+  .stat-card {
+    @apply card p-5 flex flex-col gap-1;
+  }
+
+  /* ── Empty state ─────────────────────────────────── */
+  .empty-state {
+    @apply card p-12 text-center flex flex-col items-center gap-3;
+  }
+}
+
+/* ── Animations ──────────────────────────────────────── */
+@keyframes spin     { to { transform: rotate(360deg); } }
+@keyframes fadeUp   { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+@keyframes fadeIn   { from { opacity:0; } to { opacity:1; } }
+@keyframes fadeDown { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
+@keyframes pulse    { 0%,100% { opacity:1; } 50% { opacity:.45; } }
+@keyframes bounce   { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-8px); } }
+@keyframes shimmer  {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes slideIn {
+  from { opacity:0; transform:translateX(20px); }
+  to   { opacity:1; transform:translateX(0); }
+}
+
+.animate-spin      { animation: spin .8s linear infinite; }
+.animate-fade-up   { animation: fadeUp .3s ease-out both; }
+.animate-fade-in   { animation: fadeIn .25s ease-out both; }
+.animate-fade-down { animation: fadeDown .25s ease-out both; }
+.animate-pulse     { animation: pulse 2s ease-in-out infinite; }
+.animate-bounce    { animation: bounce 1s ease-in-out infinite; }
+.animate-slide-in  { animation: slideIn .3s ease-out both; }
+
+/* ── Skeleton ────────────────────────────────────────── */
+.skeleton {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 8px;
+}
+html.dark .skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+/* ── Focus ring utility ──────────────────────────────── */
+.focus-ring {
+  @apply focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent;
+}
+
+/* ── Gradient text ───────────────────────────────────── */
+.text-gradient {
+  background: linear-gradient(135deg, #2563EB, #7c3aed);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Glass card ──────────────────────────────────────── */
+.card-glass {
+  background: rgba(255,255,255,0.7);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: 1rem;
+}
+html.dark .card-glass {
+  background: rgba(15,23,42,0.7);
+  border-color: rgba(255,255,255,0.08);
+}
+
+/* ── Prose-like table style ──────────────────────────── */
+.data-table {
+  @apply w-full text-sm;
+}
+.data-table thead tr {
+  @apply border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900;
+}
+.data-table th {
+  @apply px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap;
+}
+.data-table tbody tr {
+  @apply border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors;
+}
+.data-table td {
+  @apply px-4 py-3;
+}
+
+/* ── Toast z-index fix ───────────────────────────────── */
+.toast-container {
+  z-index: 9999;
+}
+
+/* ── Mobile nav fix ──────────────────────────────────── */
+@media (max-width: 639px) {
+  .mobile-menu-enter {
+    animation: fadeDown .2s ease-out both;
+  }
+}
+
+/* ── Page section rhythm ─────────────────────────────── */
+.section-pad {
+  @apply py-12 lg:py-16;
+}
+
+/* ── Premium Animations ───────────────────────────────── */
+@keyframes bounce-slow {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-10px); }
+}
+.animate-bounce-slow { animation: bounce-slow 2.5s ease-in-out infinite; }
+
+@keyframes slide-in-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-slide-up { animation: slide-in-up .4s ease-out both; }
+
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 0.5rem;
+}
+html.dark .skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-count { animation: count-up .3s ease-out both; }
+
+.card-lift { transition: transform .2s ease, box-shadow .2s ease; }
+.card-lift:hover { transform: translateY(-4px); box-shadow: 0 12px 32px -8px rgba(37,99,235,.15); }
+
+@keyframes ping-slow {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%       { transform: scale(1.6); opacity: 0; }
+}
+.animate-ping-slow { animation: ping-slow 2s cubic-bezier(0,0,.2,1) infinite; }
+
