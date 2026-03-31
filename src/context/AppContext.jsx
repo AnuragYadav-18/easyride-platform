@@ -1,6 +1,7 @@
 import { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 
 const AppContext = createContext(null);
+const STORAGE_KEYS = ['er_bookings', 'er_rides', 'er_enquiries', 'er_notifications', 'er_favourites', 'er_recent'];
 
 // ── Safe localStorage ──────────────────────────────────────────────────────
 const safeGet = (key, fallback) => {
@@ -34,14 +35,16 @@ const validateBookings = (arr) => {
   return arr.filter(b => b && typeof b === 'object' && b.id && b.createdAt);
 };
 
-const initialState = {
+const buildStateFromStorage = () => ({
   bookings:    validateBookings(cleanOld(safeGet('er_bookings', []))),
   rideHistory: validateBookings(cleanOld(safeGet('er_rides', []))),
   enquiries:    validateBookings(safeGet('er_enquiries', [])),
   notifications:safeGet('er_notifications', []),
   favourites:   safeGet('er_favourites', []),
   recentViews:  safeGet('er_recent', []),
-};
+});
+
+const initialState = buildStateFromStorage();
 
 // ── Unique ID generator (collision-safe) ───────────────────────────────────
 let _seq = 0;
@@ -50,6 +53,8 @@ const genId = (prefix) =>
 
 const reducer = (state, action) => {
   switch (action.type) {
+    case 'HYDRATE':
+      return { ...state, ...action.payload };
     case 'ADD_BOOKING':
       return { ...state, bookings: [action.payload, ...state.bookings] };
     case 'ADD_RIDE':
@@ -116,20 +121,53 @@ const reducer = (state, action) => {
 export const AppProvider = ({ children }) => {
   const [state, dispatch] = useReducer(reducer, initialState);
 
+  useEffect(() => {
+    const syncFromStorage = () => {
+      dispatch({ type: 'HYDRATE', payload: buildStateFromStorage() });
+    };
+
+    const handleStorage = (event) => {
+      if (!event.key || STORAGE_KEYS.includes(event.key)) {
+        syncFromStorage();
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   // Persist to localStorage on every state change
   useEffect(() => {
     safeSet('er_bookings',   state.bookings);
     safeSet('er_rides',      state.rideHistory);
     safeSet('er_enquiries',     state.enquiries);
     safeSet('er_notifications',  state.notifications);
-    safeSet('er_user',       state.user);
     safeSet('er_favourites', state.favourites);
     safeSet('er_recent',     state.recentViews);
   }, [state]);
 
   const addBooking    = useCallback((booking) => {
     const id = genId('ER');
-    dispatch({ type: 'ADD_BOOKING', payload: { ...booking, id, status: 'Confirmed', createdAt: new Date().toISOString() } });
+    dispatch({
+      type: 'ADD_BOOKING',
+      payload: {
+        ...booking,
+        id,
+        status: booking.status || 'Confirmed',
+        createdAt: booking.createdAt || new Date().toISOString(),
+      },
+    });
     return id;
   }, []);
 

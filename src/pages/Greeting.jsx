@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Car, MapPin, Star, ArrowRight, Clock, Zap, Shield } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useApp } from '../context/AppContext';
 import logoImg from '../assets/logo.png';
 
 function getGreeting(h) {
@@ -12,21 +11,12 @@ function getGreeting(h) {
   return                          { text: 'Good Night',    emoji: '🌙', sub: 'Burning the midnight oil?' };
 }
 
-const QUICK_ACTIONS = [
-  { icon: Car,    label: 'Book a Ride',    desc: 'Instant city rides',     path: '/ride',       color: 'bg-blue-500',   hover: 'hover:bg-blue-600' },
-  { icon: MapPin, label: 'Rent a Car',     desc: 'Self-drive rentals',     path: '/rental',     color: 'bg-emerald-500', hover: 'hover:bg-emerald-600' },
-  { icon: Star,   label: 'My Bookings',   desc: 'View trip history',      path: '/my-bookings',color: 'bg-purple-500', hover: 'hover:bg-purple-600' },
-  { icon: Shield, label: 'My Profile',    desc: 'Update your info',       path: '/profile',    color: 'bg-orange-500', hover: 'hover:bg-orange-600' },
-];
-
 export default function Greeting() {
   const { currentUser } = useAuth();
-  const { bookings = [], rideHistory = [] } = useApp();
   const navigate = useNavigate();
 
   const [counter, setCounter] = useState(6);
   const [now, setNow]         = useState(new Date());
-  const [progress, setProgress] = useState(100);
 
   // Live clock
   useEffect(() => {
@@ -41,19 +31,13 @@ export default function Greeting() {
         if (c <= 1) { clearInterval(timer); navigate('/'); return 0; }
         return c - 1;
       });
-      setProgress(p => Math.max(0, p - (100 / 6)));
     }, 1000);
     return () => clearInterval(timer);
   }, [navigate]);
 
   const h = now.getHours();
   const greeting = getGreeting(h);
-  const isSurge  = h >= 18 && h < 21;
-  const totalBookings = (bookings?.length || 0) + (rideHistory?.length || 0);
   const firstName = currentUser?.name?.split(' ')[0] || 'there';
-
-  const dateStr = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
@@ -68,7 +52,7 @@ export default function Greeting() {
           <h1 className="font-heading font-bold text-2xl text-slate-900">
             {greeting.text}, {firstName}!
           </h1>
-          <p className="text-slate-500 text-sm">Logging you in...</p>
+          <p className="text-slate-500 text-sm">Logging you in. Redirecting in {counter}s...</p>
         </div>
 
         {/* Ultra-simple Loader */}

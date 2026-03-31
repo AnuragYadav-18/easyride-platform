@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Users, Fuel, Settings, Check, Star, X, Copy } from 'lucide-react';
-import { vehicles, BANGALORE_AREAS } from '../data/vehicles';
+import { Users, Fuel, Check, Star, Copy } from 'lucide-react';
+import { vehicles } from '../data/vehicles';
 import { calcRentalFare } from '../services/pricingService';
 import { PROMO_CODES } from '../constants';
 import { useApp } from '../context/AppContext';
@@ -10,11 +10,10 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useConfetti } from '../hooks/useConfetti';
 import { useGlobalToast } from '../App';
 import CustomSelect from '../components/shared/CustomSelect';
-import ValidatedInput from '../components/shared/ValidatedInput';
-import LocationPickerPair from '../components/shared/LocationPicker';
+import RentalLocationPicker from '../components/shared/RentalLocationPicker';
 import Receipt from '../components/shared/Receipt';
 import { useAuth } from '../context/AuthContext';
-import { STATES } from '../data/indiaData';
+
 
 const CATEGORIES = ['All','Sedan','SUV','MPV','MUV'];
 const FUELS      = ['All','Petrol','Diesel','CNG','Electric'];
@@ -31,8 +30,9 @@ export default function Rental() {
   const navigate = useNavigate();
   const toast = useGlobalToast();
   const fireConfetti = useConfetti();
-  const { addBooking, toggleFavourite, addRecentView, favourites, recentViews } = useApp();
+  const { addBooking, addRecentView, recentViews } = useApp();
   const { currentUser } = useAuth();
+  const bookingStatus = 'Pending';
 
   // Filters
   const [mode, setMode]         = useState('daily');
@@ -53,10 +53,10 @@ export default function Rental() {
     if (id && selectedVehicle) {
       setTimeout(() => document.getElementById('booking-form')?.scrollIntoView({ behavior:'smooth', block:'start' }), 300);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Booking fields
-  const [rentState, setRentState] = useState('');
   const [pickupLoc, setPickupLoc] = useState('');
   const [pickupCity, setPickupCity] = useState('');
   const [pickupArea, setPickupArea] = useState('');
@@ -110,12 +110,6 @@ export default function Rental() {
       .sort(SORT_OPTS[sortIdx].fn);
   }, [category, fuel, maxPrice, sortIdx, featureFilter]);
 
-  const allFeatures = useMemo(() => {
-    const set = new Set();
-    vehicles.forEach(v => v.features?.forEach(f => set.add(f)));
-    return [...set];
-  }, []);
-
   const applyPromo = () => {
     const code = promoCode.trim().toUpperCase();
     if (PROMO_CODES[code]) {
@@ -162,7 +156,7 @@ export default function Rental() {
         phone: currentUser ? currentUser.phone : phoneField.value,
         email: currentUser ? currentUser.email : emailField.value,
         userId: currentUser?.id || 'guest',
-        status: 'Pending',
+        status: bookingStatus,
         ...fare,
       });
       setBookingId(bid);
@@ -172,11 +166,16 @@ export default function Rental() {
     }, 600);
   };
 
-  const copyId = () => {
-    navigator.clipboard.writeText(bookingId);
-    setCopied(true);
-    toast('Booking ID copied!','success');
-    setTimeout(() => setCopied(false), 2000);
+  const copyId = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(bookingId);
+      setCopied(true);
+      toast('Booking ID copied!','success');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast('Copy is not available on this device.','warning');
+    }
   };
 
   const handleSelectVehicle = (v) => {
@@ -198,7 +197,7 @@ export default function Rental() {
                 <div className="w-14 h-14 bg-green-500 text-white rounded-full flex items-center justify-center mx-auto mb-2 shadow-inner shadow-green-500/30">
                   <Check size={28} strokeWidth={3} />
                 </div>
-                <h2 className="font-heading font-bold text-xl text-slate-900 dark:text-white">Booking Confirmed!</h2>
+                <h2 className="font-heading font-bold text-xl text-slate-900 dark:text-white">Booking Request Sent!</h2>
                 <div className="flex items-center justify-center gap-1.5 mt-1">
                   <span className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">ID:</span>
                   <strong className="text-slate-800 dark:text-slate-200 font-mono text-sm">{bookingId}</strong>
@@ -214,9 +213,10 @@ export default function Rental() {
                    <div className="min-w-0 pr-2">
                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Vehicle</p>
                      <p className="text-sm font-bold text-slate-800 dark:text-slate-200 truncate">{selectedVehicle.name}</p>
+                     <p className="text-[10px] text-orange-600 dark:text-orange-400 mt-0.5">Awaiting admin approval</p>
                    </div>
                    <div className="text-right shrink-0">
-                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Total Paid</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Estimated Total</p>
                      <p className="text-lg font-bold text-accent leading-none">₹{fare.total.toLocaleString('en-IN')}</p>
                    </div>
                 </div>
@@ -236,8 +236,8 @@ export default function Rental() {
              {/* Sub Info */}
              <div className="text-center mb-5 px-3 py-2 bg-blue-50/50 dark:bg-blue-900/10 rounded-lg">
                 <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 leading-snug">
-                  Confirmation sent to <strong className="text-slate-800 dark:text-slate-200">{currentUser ? currentUser.email : emailField.value}</strong>.
-                  <br/>Our team will contact <strong className="text-slate-800 dark:text-slate-200">+91 {currentUser ? currentUser.phone : phoneField.value}</strong> within 30 mins.
+                  Request summary sent to <strong className="text-slate-800 dark:text-slate-200">{currentUser ? currentUser.email : emailField.value}</strong>.
+                  <br/>Our team will review the booking and contact <strong className="text-slate-800 dark:text-slate-200">+91 {currentUser ? currentUser.phone : phoneField.value}</strong> within 30 mins.
                 </p>
              </div>
 
@@ -257,7 +257,7 @@ export default function Rental() {
         </div>
 
         {showReceipt && (
-          <Receipt booking={{...fare, id: bookingId, category: selectedVehicle.category, vehicle: selectedVehicle.name, pickupLocation: pickupLoc, dropLocation: dropLoc, pickupDate, returnDate, days, customerName: currentUser ? currentUser.name : nameField.value, status:'Confirmed', createdAt: new Date().toISOString()}} onClose={() => setShowReceipt(false)}/>
+          <Receipt booking={{...fare, id: bookingId, category: selectedVehicle.category, vehicle: selectedVehicle.name, pickupLocation: pickupLoc, dropLocation: dropLoc, pickupDate, returnDate, days, customerName: currentUser ? currentUser.name : nameField.value, status: bookingStatus, createdAt: new Date().toISOString()}} onClose={() => setShowReceipt(false)}/>
         )}
       </div>
     );
@@ -415,14 +415,12 @@ export default function Rental() {
 
               <div className="space-y-2">
                   <div className="bg-slate-50 dark:bg-slate-800/40 rounded-xl p-2 border border-slate-200/70 dark:border-slate-700/60">
-                    <LocationPickerPair
-                      from={pickupLoc} to={dropLoc}
-                      fromCity={pickupCity} fromArea={pickupArea}
-                      toCity={dropCity} toArea={dropArea}
-                      onFrom={(v) => { setPickupLoc(v); setErrors(e=>({...e, pickupLoc:''})) }}
-                      onTo={(v)   => { setDropLoc(v);   setErrors(e=>({...e, dropLoc:''})) }}
-                      onFromCityArea={(c, a) => { setPickupCity(c); setPickupArea(a) }}
-                      onToCityArea={(c, a)   => { setDropCity(c);   setDropArea(a) }}
+                    <RentalLocationPicker
+                      pickupLoc={pickupLoc} dropLoc={dropLoc}
+                      onPickupLoc={(v) => { setPickupLoc(v); setErrors(e=>({...e, pickupLoc:''})) }}
+                      onDropLoc={(v)   => { setDropLoc(v);   setErrors(e=>({...e, dropLoc:''})) }}
+                      onPickupCityArea={(c, a) => { setPickupCity(c); setPickupArea(a) }}
+                      onDropCityArea={(c, a)   => { setDropCity(c);   setDropArea(a) }}
                     />
                     {(errors.pickupLoc || errors.dropLoc) && (
                       <p className="text-[9px] font-bold text-red-500 mt-1 px-1">{errors.pickupLoc || errors.dropLoc}</p>

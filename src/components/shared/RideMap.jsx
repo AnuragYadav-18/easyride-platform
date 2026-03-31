@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import L from 'leaflet'
-import { getCityCoords } from '../../data/cityCoords'
 
 // Fix broken default marker icons in bundled Leaflet
 delete L.Icon.Default.prototype._getIconUrl
@@ -28,107 +27,82 @@ const makeIcon = (color, label) => L.divIcon({
 const PICKUP_ICON = makeIcon('#2563eb', 'P')
 const DROP_ICON   = makeIcon('#10b981', 'D')
 
-// ── Local area coordinate offsets (relative to city center) ──────────────────
-const OFFSETS = {
-  'Koramangala':      [ 0.0120,  0.0180],
-  'Indiranagar':      [ 0.0270,  0.0350],
-  'Whitefield':       [ 0.0150,  0.0780],
-  'BTM Layout':       [ 0.0050,  0.0200],
-  'HSR Layout':       [ 0.0000,  0.0270],
-  'Marathahalli':     [ 0.0100,  0.0620],
-  'Electronic City':  [-0.0450,  0.0380],
-  'Jayanagar':        [-0.0150,  0.0080],
-  'JP Nagar':         [-0.0220, -0.0030],
-  'Bellandur':        [-0.0020,  0.0460],
-  'MG Road':          [ 0.0200,  0.0000],
-  'Hebbal':           [ 0.0570, -0.0100],
-  'Yelahanka':        [ 0.0850, -0.0200],
-  'Rajajinagar':      [ 0.0300, -0.0450],
-  'Malleswaram':      [ 0.0350, -0.0280],
-  'Basavanagudi':     [-0.0100, -0.0120],
-  'Banjara Hills':    [ 0.0100, -0.0150],
-  'Jubilee Hills':    [ 0.0050, -0.0230],
-  'Gachibowli':       [-0.0150, -0.0480],
-  'HITEC City':       [ 0.0050, -0.0410],
-  'T Nagar':          [-0.0100,  0.0020],
-  'Anna Nagar':       [ 0.0230, -0.0140],
-  'Velachery':        [-0.0270,  0.0200],
-  'Adyar':            [-0.0300,  0.0080],
-  'Besant Nagar':     [-0.0350,  0.0120],
-  'Andheri':          [ 0.0800, -0.0100],
-  'Bandra':           [ 0.0400, -0.0050],
-  'Powai':            [ 0.0550,  0.0650],
-  'Lower Parel':      [-0.0120, -0.0100],
-  'Kothrud':          [-0.0350, -0.0380],
-  'Hinjewadi':        [-0.0100, -0.0780],
-  'Connaught Place':  [-0.0050,  0.0020],
-  'Karol Bagh':       [-0.0080, -0.0240],
-  'Hauz Khas':        [-0.0420, -0.0230],
-  'Edapally':         [ 0.0350,  0.0150],
-  'Kakkanad':         [ 0.0480,  0.0550],
-  'Vyttila':          [ 0.0120,  0.0080],
-  'Gomti Nagar':      [ 0.0200,  0.0450],
-  'Hazratganj':       [ 0.0080, -0.0020],
-  'DLF Cyber City':   [-0.0120, -0.0380],
-  'Golf Course Road': [-0.0380,  0.0020],
-  'Sector 18':        [-0.0180,  0.0350],
-  'Gokulam':          [-0.0150, -0.0220],
-  'Jayanagara':       [-0.0100, -0.0050],
-  'Kuvempunagar':     [ 0.0180, -0.0130],
-  'Arera Colony':     [ 0.0100, -0.0080],
-  'MP Nagar':         [-0.0050, -0.0250],
-  'Vijay Nagar':      [-0.0120, -0.0380],
-  'Palasia':          [ 0.0060, -0.0200],
-  'Sector 17':        [-0.0100,  0.0050],
-  'Sector 22':        [ 0.0080, -0.0120],
-}
+const canUseMap = (map) => Boolean(map && map._container && !map._removed)
 
-function areaCoord(city, area) {
-  const base = getCityCoords(city)
-  const off  = OFFSETS[area] ||
-    [(Math.random() - 0.5) * 0.07, (Math.random() - 0.5) * 0.07]
-  return [base.lat + off[0], base.lng + off[1]]
-}
-
-async function drawRoute(map, from, to, routeRef) {
-  if (routeRef.current) { map.removeLayer(routeRef.current); routeRef.current = null }
-  
+function safeRemoveLayer(map, layerRef) {
+  if (!canUseMap(map) || !layerRef.current) return
   try {
-    // OSRM Routing API (Free, no key)
-    // OSRM expects: longitude,latitude
+    if (map.hasLayer(layerRef.current)) map.removeLayer(layerRef.current)
+  } catch {}
+  layerRef.current = null
+}
+
+/**
+ * Fetch actual route from OSRM (free, no API key needed).
+ * Returns GeoJSON coordinates for the real road path.
+ */
+async function fetchRoute(from, to) {
+  try {
     const url = `https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`
-    const res = await fetch(url)
-    const data = await res.json()
-    
-    if (data.routes && data.routes.length > 0) {
-      // GeoJSON has coordinates in [lng, lat]
+    const r = await fetch(url)
+    const data = await r.json()
+    if (data.routes && data.routes[0]) {
       const coords = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]])
-      routeRef.current = L.polyline(coords, {
-        color: '#0f172a', // sleek dark slate line
-        weight: 4, 
-        opacity: 0.9,
-        lineCap: 'round', 
-        lineJoin: 'round',
-      }).addTo(map)
-      map.fitBounds(L.latLngBounds(coords).pad(0.15), { animate: true, duration: 0.8 })
-      return
+      return {
+        coords,
+        distance: data.routes[0].distance, // meters
+        duration: data.routes[0].duration,  // seconds
+      }
     }
-  } catch (err) {
-    console.error('OSRM route failed, falling back to straight line', err)
+  } catch {}
+  return null
+}
+
+/**
+ * Draw route on the map. First tries OSRM real route, falls back to curved line.
+ */
+async function drawRoute(map, from, to, routeRef) {
+  safeRemoveLayer(map, routeRef)
+  if (!canUseMap(map)) return
+
+  // Try OSRM real route
+  const route = await fetchRoute(from, to)
+  if (route && route.coords.length > 0 && canUseMap(map)) {
+    routeRef.current = L.polyline(route.coords, {
+      color: '#2563eb', weight: 4, opacity: 0.75,
+      lineCap: 'round', lineJoin: 'round',
+    }).addTo(map)
+  } else if (canUseMap(map)) {
+    // Fallback: curved dashed line
+    const midLat = (from[0] + to[0]) / 2 + (to[1] - from[1]) * 0.15
+    const midLng = (from[1] + to[1]) / 2 - (to[0] - from[0]) * 0.15
+    routeRef.current = L.polyline([from, [midLat, midLng], to], {
+      color: '#0f172a', weight: 4, opacity: 0.6, dashArray: '8 8',
+      lineCap: 'round', lineJoin: 'round',
+    }).addTo(map)
   }
 
-  // Fallback to curved dashed line
-  const midLat = (from[0] + to[0]) / 2 + (to[1] - from[1]) * 0.15
-  const midLng = (from[1] + to[1]) / 2 - (to[0] - from[0]) * 0.15
-  routeRef.current = L.polyline([from, [midLat, midLng], to], {
-    color: '#0f172a', weight: 4, opacity: 0.6, dashArray: '8 8',
-    lineCap: 'round', lineJoin: 'round',
-  }).addTo(map)
-  map.fitBounds(L.latLngBounds([from, to]).pad(0.28), { animate: true, duration: 0.8 })
+  if (canUseMap(map)) {
+    map.fitBounds(L.latLngBounds([from, to]).pad(0.25), { animate: true, duration: 0.8 })
+  }
 }
 
 // ── RideMap ───────────────────────────────────────────────────────────────────
-export default function RideMap({ fromCity, fromArea, toCity, toArea, focusCity, className = '' }) {
+// Now uses REAL lat/lng coordinates from geocoded search results.
+// Props:
+//   fromCoords: { lat, lon } — real GPS coordinates from geocoding
+//   toCoords:   { lat, lon } — real GPS coordinates from geocoding
+//   fromLabel:  string — display label for popup
+//   toLabel:    string — display label for popup
+//
+// Legacy props (still supported for backwards compat):
+//   fromCity, fromArea, toCity, toArea, focusCity
+export default function RideMap({
+  fromCoords, toCoords,
+  fromLabel, toLabel,
+  fromCity, fromArea, toCity, toArea, focusCity,
+  className = ''
+}) {
   const mapDiv    = useRef(null)
   const mapInst   = useRef(null)
   const fromPin   = useRef(null)
@@ -138,109 +112,121 @@ export default function RideMap({ fromCity, fromArea, toCity, toArea, focusCity,
   // Init map once
   useEffect(() => {
     if (mapInst.current || !mapDiv.current) return
-    
-    // Bounding Box to strictly lock map to India
+
     const indiaBounds = L.latLngBounds([6.5, 68.1], [35.5, 97.4])
-    
+
     const m = L.map(mapDiv.current, {
-      center: [20.5937, 78.9629], 
+      center: [20.5937, 78.9629],
       zoom: 5,
       minZoom: 4,
       maxBounds: indiaBounds,
       maxBoundsViscosity: 1.0,
-      zoomControl: true, // Show controls for usability
+      zoomControl: true,
       attributionControl: false,
     })
-    
-    // Fallback to highly reliable OpenStreetMap tiles (CartoDB might block/fail locally)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { 
-      maxZoom: 19 
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19
     }).addTo(m)
-    
+
     L.control.attribution({ prefix: false, attribution: '© OpenStreetMap' }).addTo(m)
-    
+
     mapInst.current = m
-    
-    // Fix resize bugs in flex/grid layouts
-    setTimeout(() => {
+
+    const resizeTimer = setTimeout(() => {
+      if (!canUseMap(m)) return
       m.invalidateSize()
       m.fitBounds(indiaBounds.pad(-0.2), { animate: true })
     }, 400)
-    
-    return () => { m.remove(); mapInst.current = null }
+
+    return () => {
+      clearTimeout(resizeTimer)
+      try { m.stop() } catch {}
+      safeRemoveLayer(m, routeLine)
+      safeRemoveLayer(m, fromPin)
+      safeRemoveLayer(m, toPin)
+      try { m.closePopup() } catch {}
+      try { m.remove() } catch {}
+      mapInst.current = null
+    }
   }, [])
 
-  // Focus on city when no pins yet
+  // Pickup pin — uses REAL coordinates
   useEffect(() => {
     const m = mapInst.current; if (!m) return
-    if (fromArea || toArea) return
-    if (focusCity) {
-      const { lat, lng } = getCityCoords(focusCity)
-      m.flyTo([lat, lng], 12, { animate: true, duration: 1 })
-    }
-  }, [focusCity, fromArea, toArea])
+    safeRemoveLayer(m, fromPin)
 
-  // Pickup pin
-  useEffect(() => {
-    const m = mapInst.current; if (!m) return
-    if (fromPin.current) { m.removeLayer(fromPin.current); fromPin.current = null }
-    if (!fromCity || !fromArea) {
-      if (routeLine.current) { m.removeLayer(routeLine.current); routeLine.current = null }
+    if (!fromCoords || !fromCoords.lat) {
+      safeRemoveLayer(m, routeLine)
       return
     }
-    const pos = areaCoord(fromCity, fromArea)
-    fromPin.current = L.marker(pos, { icon: PICKUP_ICON })
-      .bindPopup(`<b style="color:#2563eb">📍 Pickup</b><br/>${fromArea}, ${fromCity}`, { offset: [0, -44] })
-      .addTo(m).openPopup()
-    if (toPin.current) {
-      const tp = toPin.current.getLatLng()
-      drawRoute(m, pos, [tp.lat, tp.lng], routeLine)
-    } else { m.flyTo(pos, 13, { animate: true, duration: 0.8 }) }
-  }, [fromCity, fromArea])
+    const pos = [fromCoords.lat, fromCoords.lon]
+    const popupLabel = fromLabel || [fromArea, fromCity].filter(Boolean).join(', ') || 'Pickup'
 
-  // Drop pin
+    fromPin.current = L.marker(pos, { icon: PICKUP_ICON })
+      .bindPopup(`<b style="color:#2563eb">📍 Pickup</b><br/>${popupLabel}`, { offset: [0, -44] })
+      .addTo(m)
+
+    if (toCoords && toCoords.lat) {
+      const toPos = [toCoords.lat, toCoords.lon]
+      drawRoute(m, pos, toPos, routeLine)
+    } else if (canUseMap(m)) {
+      m.flyTo(pos, 15, { animate: true, duration: 0.8 })
+    }
+  }, [fromCoords, fromLabel, fromArea, fromCity, toCoords])
+
+  // Drop pin — uses REAL coordinates
   useEffect(() => {
     const m = mapInst.current; if (!m) return
-    if (toPin.current) { m.removeLayer(toPin.current); toPin.current = null }
-    if (routeLine.current) { m.removeLayer(routeLine.current); routeLine.current = null }
-    if (!toCity || !toArea) return
-    const pos = areaCoord(toCity, toArea)
+    safeRemoveLayer(m, toPin)
+    safeRemoveLayer(m, routeLine)
+
+    if (!toCoords || !toCoords.lat) return
+    const pos = [toCoords.lat, toCoords.lon]
+    const popupLabel = toLabel || [toArea, toCity].filter(Boolean).join(', ') || 'Drop'
+
     toPin.current = L.marker(pos, { icon: DROP_ICON })
-      .bindPopup(`<b style="color:#10b981">🏁 Drop</b><br/>${toArea}, ${toCity}`, { offset: [0, -44] })
-      .addTo(m).openPopup()
-    if (fromPin.current) {
-      const fp = fromPin.current.getLatLng()
-      drawRoute(m, [fp.lat, fp.lng], pos, routeLine)
-    } else { m.flyTo(pos, 13, { animate: true, duration: 0.8 }) }
-  }, [toCity, toArea])
+      .bindPopup(`<b style="color:#10b981">🏁 Drop</b><br/>${popupLabel}`, { offset: [0, -44] })
+      .addTo(m)
+
+    if (fromCoords && fromCoords.lat) {
+      const fromPos = [fromCoords.lat, fromCoords.lon]
+      drawRoute(m, fromPos, pos, routeLine)
+    } else if (canUseMap(m)) {
+      m.flyTo(pos, 15, { animate: true, duration: 0.8 })
+    }
+  }, [toCoords, toLabel, toArea, toCity, fromCoords])
+
+  const hasFrom = fromCoords && fromCoords.lat
+  const hasTo = toCoords && toCoords.lat
 
   return (
     <div className={`relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-lg ${className}`}>
-      <div ref={mapDiv} style={{ height: '100%', minHeight: 380, width: '100%' }}/>
+      <div ref={mapDiv} style={{ height: '100%', minHeight: 380, width: '100%' }} />
 
       {/* Location chips overlay */}
-      {(fromArea || toArea) && (
+      {(hasFrom || hasTo) && (
         <div className="absolute bottom-3 left-3 z-[1000] space-y-1.5 pointer-events-none">
-          {fromArea && (
+          {hasFrom && (
             <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 rounded-lg px-2.5 py-1.5 shadow-md text-xs font-semibold text-blue-700 dark:text-blue-300">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0"/>
-              {fromArea}, {fromCity}
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-600 shrink-0" />
+              {fromLabel || [fromArea, fromCity].filter(Boolean).join(', ') || 'Pickup'}
             </div>
           )}
-          {toArea && (
+          {hasTo && (
             <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-lg px-2.5 py-1.5 shadow-md text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"/>
-              {toArea}, {toCity}
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
+              {toLabel || [toArea, toCity].filter(Boolean).join(', ') || 'Drop'}
             </div>
           )}
         </div>
       )}
 
       {/* Empty state */}
-      {!fromArea && !toArea && (
+      {!hasFrom && !hasTo && (
         <div className="absolute inset-0 flex items-end justify-center pb-6 pointer-events-none z-[1000]">
           <div className="bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm rounded-2xl px-5 py-3 text-center shadow-xl border border-slate-200/50 dark:border-slate-700">
-            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">🗺️ Select pickup &amp; drop to see route</p>
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">🗺️ Search a location to see it on the map</p>
           </div>
         </div>
       )}

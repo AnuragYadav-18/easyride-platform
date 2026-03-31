@@ -10,6 +10,24 @@ const MENU = [
   { to: '/midadmin/drivers',  label: 'My Drivers', icon: Users },
 ];
 
+const safeGet = (key, fallback = []) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const safeSet = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 function Sidebar({ open, setOpen }) {
   const { pathname } = useLocation();
   const { logout, currentUser } = useAuth();
@@ -47,9 +65,9 @@ function Sidebar({ open, setOpen }) {
 
 function Dashboard() {
   const { currentUser } = useAuth();
-  const myVehicles = JSON.parse(localStorage.getItem('er_vehicles')||'[]').filter(v=>v.addedBy===currentUser?.id);
-  const myDrivers  = JSON.parse(localStorage.getItem('er_drivers')||'[]').filter(d=>d.addedBy===currentUser?.id);
-  const bookings   = JSON.parse(localStorage.getItem('er_bookings')||'[]');
+  const myVehicles = safeGet('er_vehicles').filter(v=>v.addedBy===currentUser?.id);
+  const myDrivers  = safeGet('er_drivers').filter(d=>d.addedBy===currentUser?.id);
+  const bookings   = safeGet('er_bookings');
   const myBookings = bookings.filter(b => myVehicles.some(v=>v.name===b.vehicle));
 
   return (
@@ -98,20 +116,20 @@ function Dashboard() {
 function VehiclesPanel() {
   const { currentUser } = useAuth();
   const toast = useGlobalToast();
-  const [vehicles, setVehicles] = useState(()=>JSON.parse(localStorage.getItem('er_vehicles')||'[]').filter(v=>v.addedBy===currentUser?.id));
+  const [vehicles, setVehicles] = useState(()=>safeGet('er_vehicles').filter(v=>v.addedBy===currentUser?.id));
   const [showForm, setShowForm] = useState(false);
   const [vehicleType, setVehicleType] = useState('ride');
   const [form, setForm] = useState({ name:'', model:'', year:'', category:'Sedan', fuel:'Petrol', seats:'5', transmission:'Manual', regNumber:'', baseFare:'', perKm:'', pricePerDay:'', pricePerHour:'', features:'' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const refresh = () => setVehicles(JSON.parse(localStorage.getItem('er_vehicles')||'[]').filter(v=>v.addedBy===currentUser?.id));
+  const refresh = () => setVehicles(safeGet('er_vehicles').filter(v=>v.addedBy===currentUser?.id));
 
   const handleSubmit = () => {
     if (!form.name||!form.category||!form.fuel||!form.regNumber) { setError('Please fill all required fields.'); return; }
     setLoading(true);
     setTimeout(()=>{
-      const all = JSON.parse(localStorage.getItem('er_vehicles')||'[]');
+      const all = safeGet('er_vehicles');
       const newV = {
         id: 'VH-'+Date.now().toString(36).toUpperCase(),
         ...form,
@@ -124,7 +142,11 @@ function VehiclesPanel() {
         rating: 0, reviews: 0, badge: null,
         image: 'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?w=600&q=80',
       };
-      localStorage.setItem('er_vehicles', JSON.stringify([newV,...all]));
+      if (!safeSet('er_vehicles', [newV,...all])) {
+        setLoading(false);
+        setError('Unable to save vehicle right now. Please try again.');
+        return;
+      }
       refresh(); setShowForm(false); setLoading(false);
       setForm({ name:'', model:'', year:'', category:'Sedan', fuel:'Petrol', seats:'5', transmission:'Manual', regNumber:'', baseFare:'', perKm:'', pricePerDay:'', pricePerHour:'', features:'' });
       toast('Vehicle submitted for approval!','success');
@@ -132,9 +154,12 @@ function VehiclesPanel() {
   };
 
   const handleToggle = (id) => {
-    const all = JSON.parse(localStorage.getItem('er_vehicles')||'[]');
+    const all = safeGet('er_vehicles');
     const updated = all.map(v=>v.id===id&&v.status==='approved'?{...v,available:!v.available}:v);
-    localStorage.setItem('er_vehicles', JSON.stringify(updated));
+    if (!safeSet('er_vehicles', updated)) {
+      toast('Unable to update vehicle availability.','error');
+      return;
+    }
     refresh(); toast('Availability updated.','success');
   };
 
@@ -288,26 +313,32 @@ function VehiclesPanel() {
 function DriversPanel() {
   const { currentUser } = useAuth();
   const toast = useGlobalToast();
-  const [drivers, setDrivers] = useState(()=>JSON.parse(localStorage.getItem('er_drivers')||'[]').filter(d=>d.addedBy===currentUser?.id));
+  const [drivers, setDrivers] = useState(()=>safeGet('er_drivers').filter(d=>d.addedBy===currentUser?.id));
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name:'', phone:'', license:'', rating:'4.5' });
 
-  const refresh = () => setDrivers(JSON.parse(localStorage.getItem('er_drivers')||'[]').filter(d=>d.addedBy===currentUser?.id));
+  const refresh = () => setDrivers(safeGet('er_drivers').filter(d=>d.addedBy===currentUser?.id));
 
   const handleAdd = () => {
     if (!form.name||!form.phone||!form.license) { return; }
-    const all = JSON.parse(localStorage.getItem('er_drivers')||'[]');
+    const all = safeGet('er_drivers');
     const newD = { id:'DR-'+Date.now().toString(36).toUpperCase(), ...form, addedBy:currentUser?.id, available:true, createdAt:new Date().toISOString() };
-    localStorage.setItem('er_drivers', JSON.stringify([newD,...all]));
+    if (!safeSet('er_drivers', [newD,...all])) {
+      toast('Unable to save driver right now.','error');
+      return;
+    }
     refresh(); setShowForm(false);
     setForm({ name:'', phone:'', license:'', rating:'4.5' });
     toast('Driver added!','success');
   };
 
   const handleToggle = (id) => {
-    const all = JSON.parse(localStorage.getItem('er_drivers')||'[]');
+    const all = safeGet('er_drivers');
     const updated = all.map(d=>d.id===id?{...d,available:!d.available}:d);
-    localStorage.setItem('er_drivers', JSON.stringify(updated));
+    if (!safeSet('er_drivers', updated)) {
+      toast('Unable to update driver status.','error');
+      return;
+    }
     refresh(); toast('Driver status updated.','success');
   };
 

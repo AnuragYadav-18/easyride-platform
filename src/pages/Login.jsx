@@ -3,9 +3,11 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, AlertCircle, Mail, Lock, ArrowRight, X, Sun, Moon, Shield, Star, MapPin } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { getStoredDarkMode, setStoredDarkMode } from '../utils/themePreference'
 import logoImg from '../assets/logo.png'
 
 function ForgotModal({ onClose }) {
+  const { accountExists, resetPassword } = useAuth()
   const [step, setStep]   = useState(1)
   const [email, setEmail] = useState('')
   const [pass,  setPass]  = useState('')
@@ -18,8 +20,7 @@ function ForgotModal({ onClose }) {
     if (!email.trim()) { setErr('Enter your email.'); return }
     setLoad(true)
     setTimeout(() => {
-      const users = JSON.parse(localStorage.getItem('er_users') || '[]')
-      const found = users.some(u => u.email === email.toLowerCase().trim()) || email.toLowerCase().trim() === 'superadmin@easyride.in'
+      const found = accountExists(email)
       if (!found) { setErr('No account found.'); setLoad(false); return }
       setErr(''); setLoad(false); setStep(2)
     }, 600)
@@ -33,11 +34,14 @@ function ForgotModal({ onClose }) {
     if (!/[!@#$%^&*]/.test(pass)) { setErr('Need special char (!@#$%^&*).'); return }
     if (pass !== conf)             { setErr('Passwords do not match.'); return }
     setLoad(true)
-    const buf  = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pass + 'easyride_salt_2024'))
-    const hash = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('')
-    const users = JSON.parse(localStorage.getItem('er_users') || '[]')
-    localStorage.setItem('er_users', JSON.stringify(users.map(u => u.email === email.toLowerCase().trim() ? {...u, passwordHash:hash} : u)))
-    setLoad(false); setStep(3)
+    try {
+      await resetPassword(email, pass)
+      setLoad(false)
+      setStep(3)
+    } catch (error) {
+      setLoad(false)
+      setErr(error.message || 'Unable to reset password.')
+    }
   }
 
   return (
@@ -121,7 +125,7 @@ export default function Login() {
   
   const [showReg,   setShowReg]  = useState(!!location.state?.registered)
   const [forgot,    setForgot]   = useState(false)
-  const [dark,      setDark]     = useState(() => localStorage.getItem('er_dark') === 'true')
+  const [dark,      setDark]     = useState(() => getStoredDarkMode())
   const [emailReady, setEmailReady] = useState(false)
   
   // Welcome overlay
@@ -129,7 +133,7 @@ export default function Login() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem('er_dark', dark ? 'true' : 'false')
+    setStoredDarkMode(dark)
   }, [dark])
 
   const setErr = (field, msg) => {

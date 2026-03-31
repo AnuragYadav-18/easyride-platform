@@ -4,6 +4,7 @@ import { Menu, X, Sun, Moon, ChevronDown, User, BookOpen, LogOut, Settings, Bell
 import { useAuth } from '../../context/AuthContext'
 import { useApp } from '../../context/AppContext'
 import { useGlobalToast } from '../../App'
+import { getStoredDarkMode, setStoredDarkMode } from '../../utils/themePreference'
 import logoImg from '../../assets/logo.png'
 
 const LINKS = [
@@ -24,7 +25,7 @@ export default function Navbar() {
 
   const [mob,  setMob]  = useState(false)
   const [drop, setDrop] = useState(false)
-  const [dark, setDark] = useState(() => localStorage.getItem('er_dark') === 'true')
+  const [dark, setDark] = useState(() => getStoredDarkMode())
   const [scrolled, setScrolled] = useState(false)
 
   const dropRef   = useRef(null)
@@ -43,7 +44,7 @@ export default function Navbar() {
   // Dark mode toggle
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem('er_dark', dark ? 'true' : 'false')
+    setStoredDarkMode(dark)
   }, [dark])
 
   // Close dropdown on outside click

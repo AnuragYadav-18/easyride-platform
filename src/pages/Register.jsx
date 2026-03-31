@@ -4,6 +4,7 @@ import { Eye, EyeOff, Check, X, AlertCircle, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import LocationCascade from '../components/shared/LocationCascade';
+import { getStoredDarkMode, setStoredDarkMode } from '../utils/themePreference';
 import logoImg from '../assets/logo.png';
 
 // Password strength checker
@@ -86,17 +87,17 @@ export default function Register() {
   const [emailSentOverlay, setEmailSentOverlay] = useState(false);
 
   const strength = checkStrength(password);
-  const [dark, setDark] = useState(() => localStorage.getItem('er_dark') === 'true');
+  const [dark, setDark] = useState(() => getStoredDarkMode());
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
-    localStorage.setItem('er_dark', dark ? 'true' : 'false');
+    setStoredDarkMode(dark);
   }, [dark]);
 
   const validateStep1 = () => {
     const e = {};
     if (!name.trim() || name.trim().length < 2) e.name = 'Enter your full name (min 2 characters).';
-    if (!/^[a-zA-Z\s'-]+$/.test(name.trim())) e.name = 'Name can only contain letters and spaces.';
+    else if (!/^[a-zA-Z\s'-]+$/.test(name.trim())) e.name = 'Name can only contain letters and spaces.';
     if (!email.trim()) e.email = 'Email is required.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) e.email = 'Enter a valid email address.';
     const digits = phone.replace(/\D/g,'');
@@ -150,7 +151,7 @@ export default function Register() {
               📧
             </div>
             <h3 className="font-heading font-bold text-xl text-slate-900 dark:text-white mb-1">Account Created!</h3>
-            <p className="text-slate-500 dark:text-slate-400 text-sm text-center">Welcome email sent successfully.</p>
+            <p className="text-slate-500 dark:text-slate-400 text-sm text-center">Your account is ready. Redirecting you to login.</p>
             <p className="text-slate-400 dark:text-slate-500 text-xs mt-4">Redirecting to login...</p>
           </div>
         </div>

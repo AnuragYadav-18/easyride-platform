@@ -23,6 +23,24 @@ const MENU = [
   { to: '/superadmin/settings',  label: 'Settings',     icon: Settings },
 ];
 
+const safeGet = (key, fallback = []) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const safeSet = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 function Sidebar({ open, setOpen }) {
   const { pathname } = useLocation();
   const { logout, currentUser } = useAuth();
@@ -66,9 +84,9 @@ function Sidebar({ open, setOpen }) {
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 function Dashboard() {
   const { stats, bookings, rideHistory } = useApp();
-  const users = JSON.parse(localStorage.getItem('er_users') || '[]');
-  const midAdmins = JSON.parse(localStorage.getItem('er_mid_admins') || '[]');
-  const vehicles = JSON.parse(localStorage.getItem('er_vehicles') || '[]');
+  const users = safeGet('er_users');
+  const midAdmins = safeGet('er_mid_admins');
+  const vehicles = safeGet('er_vehicles');
   const pendingVehicles = vehicles.filter(v => v.status === 'pending');
 
   const STATS = [
@@ -178,13 +196,13 @@ function Dashboard() {
 function MidAdmins() {
   const { createMidAdmin } = useAuth();
   const toast = useGlobalToast();
-  const [admins, setAdmins] = useState(() => JSON.parse(localStorage.getItem('er_mid_admins')||'[]'));
+  const [admins, setAdmins] = useState(() => safeGet('er_mid_admins'));
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name:'', email:'', phone:'', password:'', assignedCity:'' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const refresh = () => setAdmins(JSON.parse(localStorage.getItem('er_mid_admins')||'[]'));
+  const refresh = () => setAdmins(safeGet('er_mid_admins'));
 
   const handleCreate = async () => {
     if (!form.name||!form.email||!form.phone||!form.password) { setError('All fields required.'); return; }
@@ -199,17 +217,29 @@ function MidAdmins() {
   };
 
   const handleBlock = (id) => {
-    const list = JSON.parse(localStorage.getItem('er_mid_admins')||'[]');
+    const list = safeGet('er_mid_admins');
     const updated = list.map(m => m.id===id ? {...m, blocked:!m.blocked} : m);
-    localStorage.setItem('er_mid_admins', JSON.stringify(updated));
+    if (!safeSet('er_mid_admins', updated)) {
+      toast('Unable to update admin status.','error');
+      return;
+    }
     refresh();
     toast('Status updated.', 'success');
   };
 
   const handleDelete = (id) => {
     if (!confirm('Delete this Mid Admin? Their vehicles will be transferred to Super Admin.')) return;
-    const list = JSON.parse(localStorage.getItem('er_mid_admins')||'[]');
-    localStorage.setItem('er_mid_admins', JSON.stringify(list.filter(m=>m.id!==id)));
+    const list = safeGet('er_mid_admins');
+    const vehicles = safeGet('er_vehicles');
+    const drivers = safeGet('er_drivers');
+    const vehiclesUpdated = vehicles.map(v => v.addedBy === id ? { ...v, addedBy: 'SA001', addedByName: 'Super Admin' } : v);
+    const driversUpdated = drivers.map(d => d.addedBy === id ? { ...d, addedBy: 'SA001' } : d);
+    const adminsUpdated = list.filter(m=>m.id!==id);
+
+    if (!safeSet('er_vehicles', vehiclesUpdated) || !safeSet('er_drivers', driversUpdated) || !safeSet('er_mid_admins', adminsUpdated)) {
+      toast('Unable to delete this admin right now.','error');
+      return;
+    }
     refresh(); toast('Mid Admin deleted.', 'success');
   };
 
@@ -299,23 +329,29 @@ function MidAdmins() {
 
 // ── Users Management ──────────────────────────────────────────────────────────
 function UsersPanel() {
-  const [users, setUsers] = useState(() => JSON.parse(localStorage.getItem('er_users')||'[]'));
+  const [users, setUsers] = useState(() => safeGet('er_users'));
   const [search, setSearch] = useState('');
   const toast = useGlobalToast();
 
-  const refresh = () => setUsers(JSON.parse(localStorage.getItem('er_users')||'[]'));
+  const refresh = () => setUsers(safeGet('er_users'));
 
   const handleBlock = (id) => {
-    const list = JSON.parse(localStorage.getItem('er_users')||'[]');
+    const list = safeGet('er_users');
     const updated = list.map(u => u.id===id ? {...u,blocked:!u.blocked} : u);
-    localStorage.setItem('er_users', JSON.stringify(updated));
+    if (!safeSet('er_users', updated)) {
+      toast('Unable to update user status.','error');
+      return;
+    }
     refresh(); toast('User status updated.','success');
   };
 
   const handleDelete = (id) => {
     if (!confirm('Delete this user account? This cannot be undone.')) return;
-    const list = JSON.parse(localStorage.getItem('er_users')||'[]');
-    localStorage.setItem('er_users', JSON.stringify(list.filter(u=>u.id!==id)));
+    const list = safeGet('er_users');
+    if (!safeSet('er_users', list.filter(u=>u.id!==id))) {
+      toast('Unable to delete this user right now.','error');
+      return;
+    }
     refresh(); toast('User deleted.','success');
   };
 
@@ -384,30 +420,39 @@ function UsersPanel() {
 
 // ── Vehicles Panel ────────────────────────────────────────────────────────────
 function VehiclesPanel() {
-  const [vehicles, setVehicles] = useState(() => JSON.parse(localStorage.getItem('er_vehicles')||'[]'));
+  const [vehicles, setVehicles] = useState(() => safeGet('er_vehicles'));
   const toast = useGlobalToast();
-  const refresh = () => setVehicles(JSON.parse(localStorage.getItem('er_vehicles')||'[]'));
+  const refresh = () => setVehicles(safeGet('er_vehicles'));
 
   const handleApprove = (id) => {
-    const list = JSON.parse(localStorage.getItem('er_vehicles')||'[]');
+    const list = safeGet('er_vehicles');
     const updated = list.map(v => v.id===id ? {...v,status:'approved'} : v);
-    localStorage.setItem('er_vehicles', JSON.stringify(updated));
+    if (!safeSet('er_vehicles', updated)) {
+      toast('Unable to approve this vehicle right now.','error');
+      return;
+    }
     refresh(); toast('Vehicle approved!','success');
   };
 
   const handleReject = (id) => {
     const reason = prompt('Reason for rejection:');
     if (!reason) return;
-    const list = JSON.parse(localStorage.getItem('er_vehicles')||'[]');
+    const list = safeGet('er_vehicles');
     const updated = list.map(v => v.id===id ? {...v,status:'rejected',rejectionReason:reason} : v);
-    localStorage.setItem('er_vehicles', JSON.stringify(updated));
+    if (!safeSet('er_vehicles', updated)) {
+      toast('Unable to reject this vehicle right now.','error');
+      return;
+    }
     refresh(); toast('Vehicle rejected.','info');
   };
 
   const handleDelete = (id) => {
     if (!confirm('Delete this vehicle?')) return;
-    const list = JSON.parse(localStorage.getItem('er_vehicles')||'[]');
-    localStorage.setItem('er_vehicles', JSON.stringify(list.filter(v=>v.id!==id)));
+    const list = safeGet('er_vehicles');
+    if (!safeSet('er_vehicles', list.filter(v=>v.id!==id))) {
+      toast('Unable to delete this vehicle right now.','error');
+      return;
+    }
     refresh(); toast('Vehicle deleted.','success');
   };
 
@@ -585,7 +630,7 @@ function BookingsPanel() {
 
 // ── Settings Panel ────────────────────────────────────────────────────────────
 function SettingsPanel() {
-  const { hashPassword } = useAuth();
+  const { currentUser, resetPassword } = useAuth();
   const toast = useGlobalToast();
   const [newPass, setNewPass] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -593,14 +638,18 @@ function SettingsPanel() {
   const handleChangePass = async () => {
     if (!newPass || newPass.length < 8) { toast('Password must be at least 8 characters.','error'); return; }
     if (newPass !== confirm) { toast('Passwords do not match.','error'); return; }
-    // Note: Super admin password is hardcoded - in real app would update
-    toast('Password updated successfully!','success');
-    setNewPass(''); setConfirm('');
+    try {
+      await resetPassword(currentUser?.email, newPass);
+      toast('Password updated successfully!','success');
+      setNewPass(''); setConfirm('');
+    } catch (err) {
+      toast(err.message || 'Unable to update password.','error');
+    }
   };
 
-  const users = JSON.parse(localStorage.getItem('er_users')||'[]');
-  const rides = JSON.parse(localStorage.getItem('er_rides')||'[]');
-  const bookings = JSON.parse(localStorage.getItem('er_bookings')||'[]');
+  const users = safeGet('er_users');
+  const rides = safeGet('er_rides');
+  const bookings = safeGet('er_bookings');
 
   return (
     <div className="max-w-lg space-y-5">

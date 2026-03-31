@@ -11,7 +11,7 @@ import LocationPickerPair from '../components/shared/LocationPicker'
 import CustomSelect from '../components/shared/CustomSelect'
 import RideMap from '../components/shared/RideMap'
 import Receipt from '../components/shared/Receipt'
-import { STATES } from '../data/indiaData'
+
 
 const LIFECYCLE = ['Searching', 'Driver Assigned', 'Driver Arriving', 'Ride Started', 'Completed']
 const WAIT      = { mini: 3, sedan: 5, suv: 7, premium: 10 }
@@ -25,6 +25,24 @@ function haversine(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))
 }
 
+/**
+ * Fetch real road distance & duration from OSRM.
+ */
+async function fetchRealDistance(from, to) {
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=false`
+    const r = await fetch(url)
+    const data = await r.json()
+    if (data.routes && data.routes[0]) {
+      return {
+        km: Math.round(data.routes[0].distance / 100) / 10, // meters → km, 1 decimal
+        min: Math.round(data.routes[0].duration / 60),       // seconds → minutes
+      }
+    }
+  } catch {}
+  return null
+}
+
 export default function Ride() {
   useDocumentTitle('Book a Ride — EasyRide')
   const navigate    = useNavigate()
@@ -36,10 +54,8 @@ export default function Ride() {
 
   const [from,     setFrom]    = useState('')
   const [to,       setTo]      = useState('')
-  const [fromCoords, setFromC] = useState(null)
-  const [toCoords,   setToC]   = useState(null)
-  // State shared across pickup+drop
-  const [rideState, setRideState] = useState(currentUser?.state || '')
+  const [fromCoords, setFromC] = useState(null)   // { lat, lon }
+  const [toCoords,   setToC]   = useState(null)   // { lat, lon }
   // Map: track city+area separately for the map markers
   const [fromCity, setFromCity] = useState('')
   const [fromArea, setFromArea] = useState('')
@@ -62,6 +78,35 @@ export default function Ride() {
 
   useEffect(() => () => { clearInterval(iRef.current); clearInterval(fRef.current) }, [])
 
+  // Auto-estimate fare when both locations are selected with coordinates
+  useEffect(() => {
+    if (fromCoords && toCoords && from && to && !fares && !loading) {
+      estimateFareAuto()
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromCoords, toCoords])
+
+  const estimateFareAuto = async () => {
+    if (!from || !to || from === to) return
+    setErr(''); setLoading(true)
+    try {
+      const fc = fromCoords, tc = toCoords
+      if (fc && tc) {
+        const realDist = await fetchRealDistance(fc, tc)
+        let km, min
+        if (realDist && realDist.km > 0) {
+          km = realDist.km; min = realDist.min
+        } else {
+          const straight = haversine(fc.lat, fc.lon, tc.lat, tc.lon)
+          km = Math.round(straight * 1.3 * 10) / 10; min = Math.round(km * 3.2)
+        }
+        if (km < 1) km = 1
+        setDist({ km, min }); setFares(calcAllFares(km))
+      }
+    } catch {}
+    setLoading(false)
+  }
+
   const surge = getSurge()
 
   const notify = (title, body) => {
@@ -69,7 +114,7 @@ export default function Ride() {
       new Notification(title, { body, icon: '/logo.png' })
   }
 
-  // Geocode location text → lat/lng
+  // Geocode location text → lat/lng (fallback if user types manually)
   const geocode = async (query) => {
     try {
       const r = await fetch(
@@ -87,19 +132,29 @@ export default function Ride() {
     if (from === to)   { setErr('Pickup and drop location cannot be the same.'); return }
     setErr(''); setLoading(true)
     try {
-      // Get real coordinates
+      // Get real coordinates (from search selection, or geocode as fallback)
       const [fc, tc] = await Promise.all([
         fromCoords || geocode(from),
         toCoords   || geocode(to),
       ])
 
+      // Store resolved coords for map
+      if (fc && !fromCoords) setFromC(fc)
+      if (tc && !toCoords) setToC(tc)
+
       let km, min
       if (fc && tc) {
-        // Real haversine distance
-        const straight = haversine(fc.lat, fc.lon, tc.lat, tc.lon)
-        // Road distance ≈ 1.3× straight line
-        km  = Math.round(straight * 1.3 * 10) / 10
-        min = Math.round(km * 3.2)
+        // Try OSRM for real road distance
+        const realDist = await fetchRealDistance(fc, tc)
+        if (realDist && realDist.km > 0) {
+          km = realDist.km
+          min = realDist.min
+        } else {
+          // Fallback to haversine × 1.3
+          const straight = haversine(fc.lat, fc.lon, tc.lat, tc.lon)
+          km  = Math.round(straight * 1.3 * 10) / 10
+          min = Math.round(km * 3.2)
+        }
         if (km < 1) km = 1
       } else {
         // Fallback random
@@ -171,16 +226,24 @@ export default function Ride() {
     toast('Thank you for your feedback! 🙏', 'success')
   }
 
-  const handleShare = () => {
+  const handleShare = async () => {
     const fare = fares?.find(f=>f.key===selCat)?.fare || rideData?.fare || '';
     const text = `🚕 *EasyRide Trip Details*\n\n📍 *From:* ${from}\n🏁 *To:* ${to}\n👤 *Driver:* ${driver.name} (${driver.plate})\n💸 *Fare:* ₹${fare}\n\nBook your instant ride now:`;
     const url = window.location.origin;
     
     if (navigator.share) {
-      navigator.share({ title: 'My EasyRide Trip', text, url }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(`${text}\n${url}`);
+      try {
+        await navigator.share({ title: 'My EasyRide Trip', text, url });
+        return;
+      } catch {}
+    }
+
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(`${text}\n${url}`);
       toast('Trip details copied!', 'info');
+    } catch {
+      toast('Share is not available on this device.', 'warning');
     }
   }
 
@@ -188,6 +251,7 @@ export default function Ride() {
     clearInterval(iRef.current); clearInterval(fRef.current)
     setStatus(null); setFares(null); setDist(null)
     setFrom(''); setTo(''); setFromC(null); setToC(null)
+    setFromCity(''); setFromArea(''); setToCity(''); setToArea('')
     setErr(''); setTick(0); setRating(0); setReview(''); setRated(false)
     setRideData(null); setRideId(null)
   }
@@ -274,6 +338,10 @@ export default function Ride() {
                     <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Distance</p>
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-300">{dist?.km} km</p>
                  </div>
+                 <div>
+                    <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Duration</p>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">~{dist?.min} min</p>
+                 </div>
                  <div className="text-right">
                     <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">{status === 3 ? 'Live Fare' : 'Total Fare'}</p>
                     <p className="text-lg font-bold text-accent leading-none mt-0.5">₹{(status === 3 ? fareTick : fare?.fare)?.toLocaleString('en-IN')}</p>
@@ -356,7 +424,7 @@ export default function Ride() {
         {/* Page header */}
         <div className="mb-6">
           <h1 className="font-heading font-bold text-2xl text-slate-900 dark:text-white">Book a Ride</h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Choose your pickup and drop location to get an instant fare estimate.</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Select pickup & drop location to get instant fare.</p>
         </div>
 
         {/* Main 2-column grid: form (left 45%) + map (right 55%) */}
@@ -370,27 +438,61 @@ export default function Ride() {
 
               {/* Card header */}
               <div className="px-5 pt-4 pb-3 border-b border-slate-100 dark:border-slate-700/60">
-                <h2 className="font-heading font-semibold text-[15px] text-slate-900 dark:text-white">Trip Details</h2>
-                <p className="text-xs text-slate-400 mt-0.5">Where are you going?</p>
+                <h2 className="font-heading font-semibold text-[15px] text-slate-900 dark:text-white">Where are you going?</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Search area, locality, or landmark</p>
               </div>
 
               {/* Location pickers */}
               <div className="px-5 py-4">
                 <LocationPickerPair
                   from={from} to={to}
-                  fromCity={fromCity} fromArea={fromArea}
-                  toCity={toCity}   toArea={toArea}
-                  onFrom={(v) => { setFrom(v); setFromC(null); setErr(''); setFares(null) }}
-                  onTo={(v)   => { setTo(v);   setToC(null);   setErr(''); setFares(null) }}
+                  onFrom={(v) => { setFrom(v); setErr(''); setFares(null) }}
+                  onTo={(v)   => { setTo(v);   setErr(''); setFares(null) }}
+                  onFromCoords={(c) => setFromC(c)}
+                  onToCoords={(c)   => setToC(c)}
                   onFromCityArea={(c, a) => { setFromCity(c); setFromArea(a) }}
                   onToCityArea={(c, a)   => { setToCity(c);   setToArea(a) }}
                   onSwap={() => {
-                    const tf=from, tc=fromCity, ta=fromArea
+                    const tf=from, tfc=fromCoords, tc=fromCity, ta=fromArea
                     setFrom(to);   setFromC(toCoords); setFromCity(toCity); setFromArea(toArea)
-                    setTo(tf);     setToC(fromCoords); setToCity(tc);       setToArea(ta)
+                    setTo(tf);     setToC(tfc);        setToCity(tc);       setToArea(ta)
                     setFares(null)
                   }}
                 />
+
+                {/* Distance & Time summary — shown after fare calculated */}
+                {dist && fares && (
+                  <div className="mt-3 flex items-center gap-3 bg-green-50 dark:bg-green-900/15 border border-green-200 dark:border-green-800/40 rounded-xl px-4 py-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-lg">📏</span>
+                      <div>
+                        <p className="text-[10px] text-green-600 dark:text-green-400 font-bold uppercase tracking-wider">Distance</p>
+                        <p className="text-sm font-bold text-green-700 dark:text-green-300">{dist.km} km</p>
+                      </div>
+                    </div>
+                    <div className="w-px h-8 bg-green-200 dark:bg-green-700/50"/>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-lg">⏱️</span>
+                      <div>
+                        <p className="text-[10px] text-green-600 dark:text-green-400 font-bold uppercase tracking-wider">ETA</p>
+                        <p className="text-sm font-bold text-green-700 dark:text-green-300">~{dist.min} min</p>
+                      </div>
+                    </div>
+                    <div className="w-px h-8 bg-green-200 dark:bg-green-700/50"/>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-lg">🛣️</span>
+                      <p className="text-[10px] text-green-600 dark:text-green-400 font-bold">Via road</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Loading indicator */}
+                {loading && (
+                  <div className="mt-3 flex items-center justify-center gap-2 text-xs text-accent font-semibold py-2">
+                    <span className="w-4 h-4 border-2 border-accent/30 border-t-accent rounded-full animate-spin"/>
+                    Calculating distance & fare...
+                  </div>
+                )}
 
                 {err && (
                   <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 mt-3">
@@ -400,19 +502,21 @@ export default function Ride() {
                 )}
               </div>
 
-              {/* Get Fare button */}
-              <div className="px-5 pb-5">
-                <button
-                  onClick={estimateFare}
-                  disabled={loading || !from || !to}
-                  className="w-full bg-accent hover:bg-accent/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl py-3 flex items-center justify-center gap-2 transition-colors"
-                >
-                  {loading
-                    ? <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"/>Calculating…</>
-                    : 'Get Fare Estimate'
-                  }
-                </button>
-              </div>
+              {/* Get Fare button — shown only if auto-calc hasn't triggered */}
+              {!fares && (
+                <div className="px-5 pb-5">
+                  <button
+                    onClick={estimateFare}
+                    disabled={loading || !from || !to}
+                    className="w-full bg-accent hover:bg-accent/90 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl py-3 flex items-center justify-center gap-2 transition-colors"
+                  >
+                    {loading
+                      ? <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"/>Calculating…</>
+                      : '🔍 Get Fare Estimate'
+                    }
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Fare options */}
@@ -421,7 +525,7 @@ export default function Ride() {
                 <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-700/60">
                   <div>
                     <h2 className="font-heading font-semibold text-[15px] text-slate-900 dark:text-white">Choose Ride Type</h2>
-                    <p className="text-xs text-slate-400 mt-0.5">{dist.km} km &middot; ~{dist.min} min estimated</p>
+                    <p className="text-xs text-slate-400 mt-0.5">{dist.km} km &middot; ~{dist.min} min via road</p>
                   </div>
                   {surge > 1 && (
                     <span className="text-xs font-semibold bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 px-2 py-1 rounded-md flex items-center gap-1">
@@ -490,14 +594,17 @@ export default function Ride() {
           {/* ── RIGHT: Map column ── */}
           <div className="lg:sticky lg:top-24 space-y-4">
 
-            {/* Map */}
+            {/* Map — now uses real coordinates */}
             <div className="card overflow-hidden">
               <RideMap
+                fromCoords={fromCoords}
+                toCoords={toCoords}
+                fromLabel={from}
+                toLabel={to}
                 fromCity={fromCity}
                 fromArea={fromArea}
                 toCity={toCity}
                 toArea={toArea}
-                focusCity={fromCity || toCity}
                 className="h-[480px]"
               />
             </div>
@@ -517,7 +624,7 @@ export default function Ride() {
               <div className="card px-4 py-3.5">
                 <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2.5">How it works</p>
                 <ul className="space-y-1.5">
-                  {['Select state & area', 'Get fare estimate', 'Choose ride type', 'Confirm & ride'].map((s, i) => (
+                  {['Search any location', 'Get real distance & fare', 'Choose ride type', 'Confirm & ride'].map((s, i) => (
                     <li key={s} className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                       <span className="w-3.5 h-3.5 rounded-full bg-accent/15 text-accent text-[9px] font-bold flex items-center justify-center shrink-0">{i+1}</span>
                       {s}
@@ -532,6 +639,5 @@ export default function Ride() {
     </div>
   )
 }
-
 
 

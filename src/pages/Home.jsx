@@ -27,17 +27,6 @@ const REVIEWS = [
   { name: 'Anil Mehta',  city: 'Mumbai',    rating: 5, text: 'Our company books all client airport transfers via EasyRide. Professional every single time.', time: '3 days ago' },
 ]
 
-// Live activity ticker — simulates real ride activity
-const LIVE_ACTIVITIES = [
-  '🚗 Rajesh confirmed a ride in Bangalore',
-  '✅ Priya completed her Kochi airport transfer',
-  '🔑 Arjun rented a Hyundai Creta in Mumbai',
-  '⭐ New 5★ review: "Driver was amazing!"',
-  '🚗 Suresh picked up a rider in Hyderabad',
-  '✅ Anjali completed her Pune-to-Goa trip',
-  '🔑 Karthik rented a Toyota Innova in Delhi',
-  '📍 15 new drivers joined EasyRide today',
-]
 
 export default function Home() {
   useDocumentTitle('EasyRide — Rides & Car Rentals Across India')
