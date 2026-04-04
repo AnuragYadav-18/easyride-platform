@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import logoImg from '../assets/logo.png';
+import BrandLogo from '../components/shared/BrandLogo';
 
 export default function ThankYou({ userName, city, state }) {
   const navigate = useNavigate();
-  const [counter, setCounter] = useState(3);
 
   const now = new Date();
   const dateStr = now.toLocaleDateString('en-IN', {
@@ -12,13 +11,10 @@ export default function ThankYou({ userName, city, state }) {
   });
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCounter(c => {
-        if (c <= 1) { clearInterval(timer); navigate('/'); return 0; }
-        return c - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
+    const timer = window.setTimeout(() => {
+      navigate('/', { replace: true });
+    }, 500);
+    return () => window.clearTimeout(timer);
   }, [navigate]);
 
   return (
@@ -60,18 +56,16 @@ export default function ThankYou({ userName, city, state }) {
             </button>
           </div>
 
-          <p className="text-gray-500 text-xs mt-4">
-            Redirecting in {counter}s…
-          </p>
+          <p className="text-gray-500 text-xs mt-4">Redirecting to home...</p>
         </div>
         {/* EasyRide brand */}
-        <div className="mt-6 flex items-center justify-center opacity-70">
-          <img
-            src={logoImg}
+        <div className="mt-6 flex items-center justify-center opacity-90">
+          <BrandLogo
             alt="EasyRide"
-            className="h-14 w-auto object-contain"
-            style={{ filter: 'brightness(0) invert(1)', opacity: 0.85 }}
-            onError={e => { e.target.style.display = 'none' }}
+            size="xl"
+            tone="inverse"
+            framed
+            frameClassName="border-white/15 bg-white/10 dark:bg-white/10 shadow-[0_18px_44px_-28px_rgba(15,23,42,0.9)]"
           />
         </div>
       </div>

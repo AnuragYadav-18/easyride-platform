@@ -128,7 +128,7 @@ function VehiclesPanel() {
   const handleSubmit = () => {
     if (!form.name||!form.category||!form.fuel||!form.regNumber) { setError('Please fill all required fields.'); return; }
     setLoading(true);
-    setTimeout(()=>{
+    window.setTimeout(()=>{
       const all = safeGet('er_vehicles');
       const newV = {
         id: 'VH-'+Date.now().toString(36).toUpperCase(),
@@ -150,7 +150,7 @@ function VehiclesPanel() {
       refresh(); setShowForm(false); setLoading(false);
       setForm({ name:'', model:'', year:'', category:'Sedan', fuel:'Petrol', seats:'5', transmission:'Manual', regNumber:'', baseFare:'', perKm:'', pricePerDay:'', pricePerHour:'', features:'' });
       toast('Vehicle submitted for approval!','success');
-    }, 500);
+    }, 150);
   };
 
   const handleToggle = (id) => {

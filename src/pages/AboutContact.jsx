@@ -26,13 +26,20 @@ export function About() {
     <div className="bg-slate-50 dark:bg-slate-950 min-h-screen">
 
       {/* Hero */}
-      <div className="bg-blue-600 py-14 lg:py-20 text-center sm:text-left">
-        <div className="max-w-site mx-auto px-4 sm:px-6 lg:px-8">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 bg-white px-3 py-1.5 rounded-full mb-5 shadow-sm">
+      <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-700 py-14 text-center sm:text-left dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 lg:py-20">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-slate-950/10 dark:from-blue-500/10 dark:via-transparent dark:to-slate-950/45" />
+          <div className="absolute -left-16 top-8 h-48 w-48 rounded-full bg-white/10 blur-3xl dark:bg-blue-500/12" />
+          <div className="absolute right-0 top-0 h-64 w-64 -translate-y-1/3 translate-x-1/4 rounded-full bg-cyan-300/15 blur-3xl dark:bg-cyan-400/12" />
+          <div className="absolute bottom-0 left-1/3 h-40 w-40 translate-y-1/3 rounded-full bg-indigo-300/15 blur-3xl dark:bg-indigo-400/12" />
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-slate-50 dark:to-slate-950" />
+        </div>
+        <div className="relative z-10 max-w-site mx-auto px-4 sm:px-6 lg:px-8">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-white px-3 py-1.5 text-xs font-semibold text-blue-600 shadow-sm dark:border-blue-400/20 dark:bg-slate-900/60 dark:text-blue-100">
             <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse"/> Est. {BRAND.foundedYear} · Bangalore
           </span>
-          <h1 className="font-heading font-bold text-3xl sm:text-4xl lg:text-5xl text-white mb-4 leading-tight">About EasyRide</h1>
-          <p className="text-blue-100 text-base lg:text-lg max-w-xl leading-relaxed">
+          <h1 className="font-heading font-bold text-3xl sm:text-4xl lg:text-5xl text-white mb-4 mt-5 leading-tight">About EasyRide</h1>
+          <p className="max-w-xl text-base leading-relaxed text-blue-50 dark:text-slate-200 lg:text-lg">
             India's trusted mobility platform — connecting <strong className="text-white">{BRAND.driverCount} drivers</strong> with customers across <strong className="text-white">{BRAND.cityCount} cities</strong>.
           </p>
         </div>
@@ -136,10 +143,10 @@ export function Contact() {
           eOk = emailField.validate(), sOk = subjectField.validate(), mOk = messageField.validate();
     if (!nOk || !pOk || !eOk || !sOk || !mOk) { toast('Please fix all errors before submitting.', 'error'); return; }
     setSubmitting(true);
-    setTimeout(() => {
+    window.setTimeout(() => {
       addEnquiry({ name: nameField.value, phone: phoneField.value, email: emailField.value, subject: subjectField.value, message: messageField.value });
       setSubmitting(false); setSubmitted(true);
-    }, 500);
+    }, 120);
   };
 
   const INFO = [

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Phone, Mail, MapPin } from 'lucide-react'
 import { BRAND } from '../../constants'
-import logoImg from '../../assets/logo.png'
+import BrandLogo from '../shared/BrandLogo'
 
 export default function Footer() {
   return (
@@ -12,12 +12,12 @@ export default function Footer() {
           {/* Brand */}
           <div className="sm:col-span-2 lg:col-span-1">
             <Link to="/" className="inline-block mb-4">
-              <img
-                src={logoImg}
+              <BrandLogo
                 alt="EasyRide"
-                className="h-14 w-auto max-w-[200px] object-contain"
-                style={{ filter: 'brightness(0) invert(1)', opacity: 0.9 }}
-                onError={e => { e.target.style.display = 'none' }}
+                size="xl"
+                tone="muted-inverse"
+                framed
+                frameClassName="border-white/10 bg-white/5 dark:bg-white/5 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.85)]"
               />
             </Link>
             <p className="text-sm text-slate-400 leading-relaxed max-w-xs">

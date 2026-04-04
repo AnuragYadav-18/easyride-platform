@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Clock, Car, Check, AlertCircle, Zap, Star, Share2, Phone, Navigation, MapPin } from 'lucide-react'
+import { Clock, Car, Check, AlertCircle, Zap, Star, Share2, Phone, Navigation, MapPin, ShieldCheck, Lock, Wallet, IndianRupee, Banknote, CreditCard } from 'lucide-react'
 import { RIDE_CATEGORIES, calcAllFares, getSurge } from '../services/pricingService'
 import { DRIVERS } from '../constants'
 import { useApp } from '../context/AppContext'
@@ -9,12 +9,27 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useGlobalToast } from '../App'
 import LocationPickerPair from '../components/shared/LocationPicker'
 import CustomSelect from '../components/shared/CustomSelect'
-import RideMap from '../components/shared/RideMap'
-import Receipt from '../components/shared/Receipt'
+
+const RideMap = lazy(() => import('../components/shared/RideMap'))
+const Receipt = lazy(() => import('../components/shared/Receipt'))
 
 
-const LIFECYCLE = ['Searching', 'Driver Assigned', 'Driver Arriving', 'Ride Started', 'Completed']
+const LIFECYCLE = ['Searching', 'Driver Assigned', 'Driver En Route', 'Verify OTP', 'Ride In Progress', 'Completed']
+const PAYMENT_METHODS = [
+  { key: 'cash', label: 'Cash', icon: Banknote, desc: 'Pay with cash after ride' },
+  { key: 'upi', label: 'UPI', icon: IndianRupee, desc: 'GPay, PhonePe, Paytm' },
+  { key: 'wallet', label: 'EasyRide Wallet', icon: Wallet, desc: 'Balance: ₹500.00' },
+]
 const WAIT      = { mini: 3, sedan: 5, suv: 7, premium: 10 }
+
+function PanelLoader({ label }) {
+  return (
+    <div className="flex min-h-[180px] items-center justify-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+      <span className="w-4 h-4 border-2 border-slate-300 border-t-accent rounded-full animate-spin" />
+      {label}
+    </div>
+  )
+}
 
 // Haversine formula — real distance between two GPS points
 function haversine(lat1, lon1, lat2, lon2) {
@@ -75,6 +90,15 @@ export default function Ride() {
   const [review,   setReview]  = useState('')
   const [rated,    setRated]   = useState(false)
   const [showReceipt, setShowR]= useState(false)
+  // OTP verification state
+  const [otp,      setOtp]     = useState('')
+  const [otpCode,  setOtpCode] = useState('')
+  const [otpInput, setOtpInput]= useState('')
+  const [otpErr,   setOtpErr]  = useState('')
+  const [otpVerified, setOtpVerified] = useState(false)
+  // Payment state
+  const [paymentMethod, setPaymentMethod] = useState('cash')
+  const [paymentDone, setPaymentDone] = useState(false)
 
   useEffect(() => () => { clearInterval(iRef.current); clearInterval(fRef.current) }, [])
 
@@ -190,6 +214,12 @@ export default function Ride() {
       userId:      currentUser?.id || 'guest',
       type:        'Ride',
     }
+    // Generate 4-digit OTP
+    const code = String(Math.floor(1000 + Math.random() * 9000))
+    setOtpCode(code)
+    setOtpInput('')
+    setOtpErr('')
+    setOtpVerified(false)
     setRideData(rd)
     setStatus(0)
     notify('EasyRide', 'Searching for a driver near you…')
@@ -200,23 +230,45 @@ export default function Ride() {
       setStatus(step)
       if (step === 1) notify('Driver Assigned', `${driver.name} is on the way · ${driver.plate}`)
       if (step === 2) notify('Driver Arriving', `${driver.name} is arriving at your pickup`)
+      // Step 3 = Verify OTP → PAUSE here, user must enter OTP
       if (step === 3) {
-        notify('Ride Started', 'Have a safe journey!')
-        let cur = 0; const target = fare.fare; const inc = target / 60
-        fRef.current = setInterval(() => {
-          cur = Math.min(cur + inc, target)
-          setTick(Math.round(cur))
-          if (cur >= target) clearInterval(fRef.current)
-        }, 80)
+        clearInterval(iRef.current)
+        notify('Driver Arrived', `Share OTP ${code} with ${driver.name} to start ride`)
+        toast(`Your ride OTP is ${code}. Share it with your driver.`, 'info', 8000)
       }
-      if (step >= LIFECYCLE.length - 1) {
-        clearInterval(iRef.current); clearInterval(fRef.current)
-        const id = addRide(rd)
+    }, 2500)
+  }
+
+  // After OTP is verified, continue the ride
+  const verifyOtp = () => {
+    if (otpInput.trim() === otpCode) {
+      setOtpVerified(true)
+      setOtpErr('')
+      toast('OTP verified! Ride started 🚀', 'success')
+      notify('Ride Started', 'Have a safe journey!')
+      setStatus(4) // Ride Started
+
+      const fare = fares.find(f => f.key === selCat)
+      // Start live fare ticker
+      let cur = 0; const target = fare.fare; const inc = target / 60
+      fRef.current = setInterval(() => {
+        cur = Math.min(cur + inc, target)
+        setTick(Math.round(cur))
+        if (cur >= target) clearInterval(fRef.current)
+      }, 80)
+
+      // Auto-complete ride after a delay
+      iRef.current = setTimeout(() => {
+        clearInterval(fRef.current)
+        setStatus(5) // Completed
+        const id = addRide(rideData)
         setRideId(id)
         notify('Ride Completed', `₹${fare.fare.toLocaleString('en-IN')} · Thank you!`)
         toast('Ride completed! Please rate your experience. ⭐', 'success')
-      }
-    }, 2500)
+      }, 5000)
+    } else {
+      setOtpErr('Incorrect OTP. Please try again.')
+    }
   }
 
   const handleRate = () => {
@@ -249,17 +301,22 @@ export default function Ride() {
 
   const reset = () => {
     clearInterval(iRef.current); clearInterval(fRef.current)
+    clearTimeout(iRef.current)
     setStatus(null); setFares(null); setDist(null)
     setFrom(''); setTo(''); setFromC(null); setToC(null)
     setFromCity(''); setFromArea(''); setToCity(''); setToArea('')
     setErr(''); setTick(0); setRating(0); setReview(''); setRated(false)
     setRideData(null); setRideId(null)
+    setOtpCode(''); setOtpInput(''); setOtpErr(''); setOtpVerified(false)
+    setPaymentMethod('cash'); setPaymentDone(false)
   }
 
   // ── Active ride screen ────────────────────────────────────────────────────
   if (status !== null) {
     const fare      = fares?.find(f => f.key === selCat)
     const isDone    = status === LIFECYCLE.length - 1
+    const isOtpStep = status === 3
+    const isRiding  = status === 4
     const savedRide = rideId && rideData ? { ...rideData, id: rideId, status: 'Completed', createdAt: new Date().toISOString() } : null
 
     return (
@@ -269,8 +326,8 @@ export default function Ride() {
             
             {/* Header: Status */}
             <div className="text-center mb-5">
-              <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-2 shadow-inner ${isDone ? 'bg-green-500 text-white shadow-green-500/30' : 'bg-blue-100 dark:bg-blue-900/30 text-accent'}`}>
-                {isDone ? <Check size={26}/> : <Car size={26} className="animate-bounce"/>}
+              <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-2 shadow-inner ${isDone ? 'bg-green-500 text-white shadow-green-500/30' : isOtpStep ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-600' : 'bg-blue-100 dark:bg-blue-900/30 text-accent'}`}>
+                {isDone ? <Check size={26}/> : isOtpStep ? <Lock size={26}/> : <Car size={26} className="animate-bounce"/>}
               </div>
               <h2 className="font-heading font-bold text-xl text-slate-900 dark:text-white">
                 {isDone ? 'Ride Completed!' : LIFECYCLE[status]}
@@ -343,16 +400,66 @@ export default function Ride() {
                     <p className="text-xs font-bold text-slate-700 dark:text-slate-300">~{dist?.min} min</p>
                  </div>
                  <div className="text-right">
-                    <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">{status === 3 ? 'Live Fare' : 'Total Fare'}</p>
-                    <p className="text-lg font-bold text-accent leading-none mt-0.5">₹{(status === 3 ? fareTick : fare?.fare)?.toLocaleString('en-IN')}</p>
+                    <p className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">{isRiding ? 'Live Fare' : 'Total Fare'}</p>
+                    <p className="text-lg font-bold text-accent leading-none mt-0.5">₹{(isRiding ? fareTick : fare?.fare)?.toLocaleString('en-IN')}</p>
                  </div>
               </div>
             </div>
 
             {/* Dynamic Content area */}
-            {isDone ? (
+            {isDone && !paymentDone ? (
+              /* ── Payment Selection Screen ── */
               <div className="animate-fade-up">
-                {/* Rating line */}
+                <div className="bg-green-50 dark:bg-green-900/15 border border-green-200 dark:border-green-700/40 rounded-xl p-4 mb-4 text-center">
+                  <p className="text-lg font-bold text-slate-900 dark:text-white">₹{fare?.fare?.toLocaleString('en-IN')}</p>
+                  <p className="text-[11px] text-green-600 dark:text-green-400 font-medium mt-0.5">Total fare for {dist?.km} km ride</p>
+                </div>
+
+                <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2.5">Select Payment Method</p>
+                <div className="space-y-2 mb-4">
+                  {PAYMENT_METHODS.map(pm => (
+                    <label key={pm.key}
+                      className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                        paymentMethod === pm.key
+                          ? 'border-green-500 bg-green-50 dark:bg-green-900/15'
+                          : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
+                      }`}>
+                      <input type="radio" name="payment" value={pm.key}
+                        checked={paymentMethod === pm.key}
+                        onChange={() => setPaymentMethod(pm.key)}
+                        className="accent-green-500 shrink-0"
+                      />
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                        paymentMethod === pm.key ? 'bg-green-500 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                      }`}>
+                        <pm.icon size={18}/>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">{pm.label}</p>
+                        <p className="text-[11px] text-slate-400">{pm.desc}</p>
+                      </div>
+                      {paymentMethod === pm.key && <Check size={16} className="text-green-500 shrink-0"/>}
+                    </label>
+                  ))}
+                </div>
+
+                <button
+                  onClick={() => { setPaymentDone(true); toast(`Payment via ${PAYMENT_METHODS.find(p=>p.key===paymentMethod)?.label} confirmed! ✅`, 'success') }}
+                  className="w-full bg-green-500 hover:bg-green-600 text-white font-semibold text-sm rounded-xl py-3 flex items-center justify-center gap-2 transition-colors shadow-md shadow-green-500/20"
+                >
+                  <CreditCard size={16}/> Pay ₹{fare?.fare?.toLocaleString('en-IN')}
+                </button>
+              </div>
+            ) : isDone && paymentDone ? (
+              /* ── Rating & Receipt Screen ── */
+              <div className="animate-fade-up">
+                {/* Payment confirmed badge */}
+                <div className="flex items-center justify-center gap-2 mb-4 py-2 bg-green-50 dark:bg-green-900/15 rounded-lg border border-green-200 dark:border-green-700/40">
+                  <Check size={14} className="text-green-500"/>
+                  <span className="text-xs font-bold text-green-700 dark:text-green-400">Paid ₹{fare?.fare?.toLocaleString('en-IN')} via {PAYMENT_METHODS.find(p=>p.key===paymentMethod)?.label}</span>
+                </div>
+
+                {/* Rating */}
                 <div className="text-center mb-5 border-yellow-100 dark:border-yellow-900/30 bg-yellow-50/50 dark:bg-yellow-900/10 rounded-xl py-3 border">
                    {!rated ? (
                      <>
@@ -372,7 +479,7 @@ export default function Ride() {
                    )}
                 </div>
 
-                {/* 3 Inline Action Buttons */}
+                {/* Action Buttons */}
                 <div className="flex gap-2">
                    {savedRide && (
                      <button onClick={() => setShowR(true)} className="flex-1 h-10 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 transition text-xs font-bold shadow-sm">
@@ -385,6 +492,60 @@ export default function Ride() {
                    <button onClick={reset} className="flex-[1.2] h-10 rounded-lg bg-accent text-white flex items-center justify-center gap-1.5 transition hover:bg-accent-hover shadow-md shadow-accent/20 text-xs font-bold">
                      Book New
                    </button>
+                </div>
+              </div>
+            ) : isOtpStep ? (
+              <div className="animate-fade-up">
+                {/* OTP Verification UI */}
+                <div className="bg-amber-50 dark:bg-amber-900/15 border border-amber-200 dark:border-amber-700/40 rounded-xl p-4 mb-4">
+                  <div className="text-center mb-3">
+                    <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">Driver has arrived at your pickup</p>
+                    <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">Share this OTP with your driver to start the ride</p>
+                  </div>
+                  {/* Display OTP */}
+                  <div className="flex justify-center gap-2 mb-4">
+                    {otpCode.split('').map((digit, i) => (
+                      <div key={i} className="w-11 h-13 rounded-lg bg-white dark:bg-slate-800 border-2 border-amber-300 dark:border-amber-600 flex items-center justify-center shadow-sm">
+                        <span className="text-xl font-bold text-amber-700 dark:text-amber-300">{digit}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-center text-[10px] text-amber-500 dark:text-amber-500 font-medium">🔒 Do not share OTP with anyone other than your driver</p>
+                </div>
+
+                {/* OTP Input */}
+                <div className="mb-3">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5 block">Enter OTP to confirm pickup</label>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    value={otpInput}
+                    onChange={e => { setOtpInput(e.target.value.replace(/[^0-9]/g, '')); setOtpErr('') }}
+                    onKeyDown={e => e.key === 'Enter' && otpInput.length === 4 && verifyOtp()}
+                    placeholder="Enter 4-digit OTP"
+                    className="w-full text-center text-lg font-bold tracking-[0.5em] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white py-3 px-4 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition placeholder:tracking-normal placeholder:text-sm placeholder:font-normal"
+                  />
+                  {otpErr && (
+                    <p className="text-xs text-red-500 mt-1.5 flex items-center gap-1"><AlertCircle size={12}/>{otpErr}</p>
+                  )}
+                </div>
+
+                <button
+                  onClick={verifyOtp}
+                  disabled={otpInput.length !== 4}
+                  className="w-full bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl py-3 flex items-center justify-center gap-2 transition-colors shadow-md shadow-amber-500/20"
+                >
+                  <ShieldCheck size={16}/> Verify OTP & Start Ride
+                </button>
+
+                {/* Driver Actions */}
+                <div className="flex gap-2 mt-3">
+                   <a href={`tel:${driver.phone}`} className="flex-1 h-9 rounded-lg bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 flex items-center justify-center gap-1.5 transition text-[11px] font-bold">
+                     <Phone size={13}/> Call Driver
+                   </a>
+                   <div className="flex-1 h-9 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-accent flex items-center justify-center gap-1.5 text-[11px] font-bold cursor-default">
+                     🛡 SOS: 112
+                   </div>
                 </div>
               </div>
             ) : (
@@ -401,7 +562,7 @@ export default function Ride() {
                   </div>
                 )}
                 <p className="text-center text-[10px] text-slate-400 font-medium animate-pulse">
-                  System tracking live status…
+                  {isRiding ? '🛣️ Ride in progress — heading to your destination…' : 'System tracking live status…'}
                 </p>
               </div>
             )}
@@ -410,7 +571,9 @@ export default function Ride() {
         </div>
 
         {showReceipt && savedRide && (
-          <Receipt booking={savedRide} onClose={() => setShowR(false)}/>
+          <Suspense fallback={null}>
+            <Receipt booking={savedRide} onClose={() => setShowR(false)}/>
+          </Suspense>
         )}
       </div>
     )
@@ -424,7 +587,7 @@ export default function Ride() {
         {/* Page header */}
         <div className="mb-6">
           <h1 className="font-heading font-bold text-2xl text-slate-900 dark:text-white">Book a Ride</h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Select pickup & drop location to get instant fare.</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Select state, city, pickup and drop location to get instant fare.</p>
         </div>
 
         {/* Main 2-column grid: form (left 45%) + map (right 55%) */}
@@ -439,7 +602,7 @@ export default function Ride() {
               {/* Card header */}
               <div className="px-5 pt-4 pb-3 border-b border-slate-100 dark:border-slate-700/60">
                 <h2 className="font-heading font-semibold text-[15px] text-slate-900 dark:text-white">Where are you going?</h2>
-                <p className="text-xs text-slate-400 mt-0.5">Search area, locality, or landmark</p>
+                <p className="text-xs text-slate-400 mt-0.5">Choose state and city, then search areas, hospitals, temples, stations, or landmarks</p>
               </div>
 
               {/* Location pickers */}
@@ -596,17 +759,19 @@ export default function Ride() {
 
             {/* Map — now uses real coordinates */}
             <div className="card overflow-hidden">
-              <RideMap
-                fromCoords={fromCoords}
-                toCoords={toCoords}
-                fromLabel={from}
-                toLabel={to}
-                fromCity={fromCity}
-                fromArea={fromArea}
-                toCity={toCity}
-                toArea={toArea}
-                className="h-[480px]"
-              />
+              <Suspense fallback={<PanelLoader label="Loading live map..." />}>
+                <RideMap
+                  fromCoords={fromCoords}
+                  toCoords={toCoords}
+                  fromLabel={from}
+                  toLabel={to}
+                  fromCity={fromCity}
+                  fromArea={fromArea}
+                  toCity={toCity}
+                  toArea={toArea}
+                  className="h-[480px]"
+                />
+              </Suspense>
             </div>
 
             {/* Safety + Info row */}
@@ -639,5 +804,3 @@ export default function Ride() {
     </div>
   )
 }
-
-

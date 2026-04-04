@@ -5,7 +5,9 @@ import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import LocationCascade from '../components/shared/LocationCascade';
 import { getStoredDarkMode, setStoredDarkMode } from '../utils/themePreference';
-import logoImg from '../assets/logo.png';
+import BrandLogo from '../components/shared/BrandLogo';
+
+const POST_REGISTER_REDIRECT_MS = 450;
 
 // Password strength checker
 const checkStrength = (password) => {
@@ -128,17 +130,19 @@ export default function Register() {
   const handleSubmit = async () => {
     setLoading(true);
     setError('');
+    let success = false;
     try {
       await register({ name: name.trim(), email, phone: phone.replace(/\D/g,''), password, state, city, district });
+      success = true;
       setEmailSentOverlay(true);
-      setTimeout(() => {
+      window.setTimeout(() => {
         navigate('/login', { state: { registered: true, email } });
-      }, 2000);
+      }, POST_REGISTER_REDIRECT_MS);
     } catch (err) {
       setError(err.message);
       setStep(1);
     } finally {
-      if (!emailSentOverlay) setLoading(false);
+      if (!success) setLoading(false);
     }
   };
 
@@ -171,12 +175,13 @@ export default function Register() {
         {/* Logo */}
         <div className="text-center mb-8">
           <Link to="/">
-            <img
-              src={logoImg}
+            <BrandLogo
               alt="EasyRide"
-              className="h-24 w-auto mx-auto mb-2 object-contain drop-shadow-sm"
-              style={dark ? { filter: 'brightness(0) invert(1)', opacity: 0.9 } : {}}
-              onError={e => { e.target.style.display = 'none' }}
+              size="hero"
+              tone={dark ? 'inverse' : 'default'}
+              framed
+              className="mx-auto mb-3"
+              frameClassName="shadow-[0_18px_44px_-28px_rgba(15,23,42,0.25)]"
             />
           </Link>
           <h1 className="font-heading font-bold text-2xl text-slate-900 dark:text-white">Create Account</h1>

@@ -2,26 +2,41 @@ import { createContext, lazy, Suspense, useContext, useEffect } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppProvider } from './context/AppContext'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import Home from './pages/Home'
 import Footer from './components/layout/Footer'
 import Navbar from './components/layout/Navbar'
 import ErrorBoundary from './components/shared/ErrorBoundary'
 import OfflineBanner from './components/shared/OfflineBanner'
 import ToastContainer from './components/shared/Toast'
 import { useToast } from './hooks/useToast'
+import { routeModuleLoaders, warmEssentialRoutes } from './utils/routePrefetch'
 
-const Home = lazy(() => import('./pages/Home'))
-const Login = lazy(() => import('./pages/Login'))
-const Register = lazy(() => import('./pages/Register'))
-const Greeting = lazy(() => import('./pages/Greeting'))
-const ThankYou = lazy(() => import('./pages/ThankYou'))
-const Ride = lazy(() => import('./pages/Ride'))
-const Rental = lazy(() => import('./pages/Rental'))
-const MyBookings = lazy(() => import('./pages/MyBookings'))
-const Profile = lazy(() => import('./pages/Profile'))
-const About = lazy(() => import('./pages/AboutContact').then(mod => ({ default: mod.About })))
-const Contact = lazy(() => import('./pages/AboutContact').then(mod => ({ default: mod.Contact })))
-const SuperAdmin = lazy(() => import('./pages/SuperAdmin'))
-const MidAdmin = lazy(() => import('./pages/MidAdmin'))
+const {
+  loadLogin,
+  loadRegister,
+  loadGreeting,
+  loadThankYou,
+  loadRide,
+  loadRental,
+  loadMyBookings,
+  loadProfile,
+  loadAboutContact,
+  loadSuperAdmin,
+  loadMidAdmin,
+} = routeModuleLoaders
+
+const Login = lazy(loadLogin)
+const Register = lazy(loadRegister)
+const Greeting = lazy(loadGreeting)
+const ThankYou = lazy(loadThankYou)
+const Ride = lazy(loadRide)
+const Rental = lazy(loadRental)
+const MyBookings = lazy(loadMyBookings)
+const Profile = lazy(loadProfile)
+const About = lazy(() => loadAboutContact().then(mod => ({ default: mod.About })))
+const Contact = lazy(() => loadAboutContact().then(mod => ({ default: mod.Contact })))
+const SuperAdmin = lazy(loadSuperAdmin)
+const MidAdmin = lazy(loadMidAdmin)
 
 export const ToastCtx = createContext(null)
 export const useGlobalToast = () => useContext(ToastCtx)
@@ -43,6 +58,28 @@ function ScrollTop() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [pathname])
+
+  return null
+}
+
+function RouteWarmup() {
+  useEffect(() => {
+    let idleId = null
+    const timerId = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(warmEssentialRoutes, { timeout: 300 })
+      } else {
+        warmEssentialRoutes()
+      }
+    }, 0)
+
+    return () => {
+      window.clearTimeout(timerId)
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId)
+      }
+    }
+  }, [])
 
   return null
 }
@@ -152,6 +189,7 @@ function AppRoutes() {
   return (
     <ToastCtx.Provider value={show}>
       <SessionManager />
+      <RouteWarmup />
       <OfflineBanner />
       <ScrollTop />
       <ErrorBoundary>

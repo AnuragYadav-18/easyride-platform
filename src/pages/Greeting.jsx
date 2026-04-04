@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import logoImg from '../assets/logo.png';
+import BrandLogo from '../components/shared/BrandLogo';
 
 function getGreeting(h) {
   if (h >= 5  && h < 12) return { text: 'Good Morning',   emoji: '🌅', sub: 'Early bird! Have a great day.' };
@@ -15,7 +15,6 @@ export default function Greeting() {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
 
-  const [counter, setCounter] = useState(6);
   const [now, setNow]         = useState(new Date());
 
   // Live clock
@@ -24,15 +23,12 @@ export default function Greeting() {
     return () => clearInterval(t);
   }, []);
 
-  // Auto-redirect countdown
+  // Fast auto-redirect
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCounter(c => {
-        if (c <= 1) { clearInterval(timer); navigate('/'); return 0; }
-        return c - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
+    const timer = window.setTimeout(() => {
+      navigate('/', { replace: true });
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, [navigate]);
 
   const h = now.getHours();
@@ -44,7 +40,7 @@ export default function Greeting() {
       <div className="max-w-md w-full bg-white rounded-2xl p-8 sm:p-10 shadow-sm border border-slate-100 text-center">
         
         {/* Simple Brand (blue version instead of white) */}
-        <img src={logoImg} alt="EasyRide" className="h-10 w-auto mx-auto mb-8 object-contain" onError={(e) => { e.target.style.display = 'none'; }} />
+        <BrandLogo alt="EasyRide" size="lg" framed className="mx-auto mb-8" />
         
         {/* Clean Message */}
         <div className="mb-8 space-y-2">
@@ -52,7 +48,7 @@ export default function Greeting() {
           <h1 className="font-heading font-bold text-2xl text-slate-900">
             {greeting.text}, {firstName}!
           </h1>
-          <p className="text-slate-500 text-sm">Logging you in. Redirecting in {counter}s...</p>
+          <p className="text-slate-500 text-sm">Logging you in. Redirecting now...</p>
         </div>
 
         {/* Ultra-simple Loader */}

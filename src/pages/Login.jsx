@@ -4,7 +4,10 @@ import { Eye, EyeOff, AlertCircle, Mail, Lock, ArrowRight, X, Sun, Moon, Shield,
 import { useAuth } from '../context/AuthContext'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { getStoredDarkMode, setStoredDarkMode } from '../utils/themePreference'
-import logoImg from '../assets/logo.png'
+import BrandLogo from '../components/shared/BrandLogo'
+
+const ACCOUNT_LOOKUP_DELAY_MS = 120
+const POST_LOGIN_REDIRECT_MS = 350
 
 function ForgotModal({ onClose }) {
   const { accountExists, resetPassword } = useAuth()
@@ -19,11 +22,11 @@ function ForgotModal({ onClose }) {
   const verify = () => {
     if (!email.trim()) { setErr('Enter your email.'); return }
     setLoad(true)
-    setTimeout(() => {
+    window.setTimeout(() => {
       const found = accountExists(email)
       if (!found) { setErr('No account found.'); setLoad(false); return }
       setErr(''); setLoad(false); setStep(2)
-    }, 600)
+    }, ACCOUNT_LOOKUP_DELAY_MS)
   }
 
   const reset = async () => {
@@ -154,7 +157,7 @@ export default function Login() {
     try {
       const user = await login(email.trim(), pass, remember)
       setWelcomeUser(user)
-      setTimeout(() => {
+      window.setTimeout(() => {
         if (location.state?.from) {
           navigate(location.state.from)
         } else if (user.role === 'superadmin') {
@@ -164,7 +167,7 @@ export default function Login() {
         } else {
           navigate('/greeting')
         }
-      }, 1500)
+      }, POST_LOGIN_REDIRECT_MS)
     } catch (err) {
       if (err.message.includes('User not found') || err.message.includes('No account')) {
         setErr('email', 'User not found')
@@ -205,8 +208,15 @@ export default function Login() {
       <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 flex-col justify-between bg-gradient-to-br from-accent via-blue-700 to-blue-900 dark:from-slate-900 dark:via-blue-950 dark:to-slate-950 p-10 xl:p-14 relative overflow-hidden">
         <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '32px 32px' }}/>
         <div className="relative z-10">
-          <Link to="/" className="inline-flex items-center gap-2 mb-14">
-            <img src={logoImg} alt="EasyRide" className="h-9 w-auto object-contain" style={{ filter: 'brightness(0) invert(1)' }} onError={e => { e.target.style.display='none' }}/>
+          <Link to="/" className="inline-flex items-center mb-14">
+            <BrandLogo
+              alt="EasyRide"
+              size="hero"
+              tone="inverse"
+              framed
+              imageClassName="!h-14 !max-w-[170px] xl:!h-16 xl:!max-w-[196px]"
+              frameClassName="px-6 py-4 rounded-[28px] border-white/15 bg-white/10 dark:bg-white/10 shadow-[0_18px_44px_-28px_rgba(15,23,42,0.8)]"
+            />
           </Link>
           <h2 className="font-heading font-bold text-3xl xl:text-4xl text-white leading-snug mb-4">
             Welcome back to<br/>
@@ -250,7 +260,13 @@ export default function Login() {
           {/* Mobile logo */}
           <div className="flex justify-center mb-7 lg:hidden">
             <Link to="/">
-              <img src={logoImg} alt="EasyRide" className="h-12 w-auto object-contain dark:brightness-0 dark:invert" onError={e => { e.target.style.display='none' }}/>
+              <BrandLogo
+                alt="EasyRide"
+                size="xl"
+                tone={dark ? 'inverse' : 'default'}
+                framed
+                frameClassName="shadow-[0_16px_38px_-24px_rgba(15,23,42,0.28)]"
+              />
             </Link>
           </div>
 

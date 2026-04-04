@@ -7,6 +7,7 @@ import { vehicles } from '../data/vehicles'
 import { useAuth } from '../context/AuthContext'
 import { BRAND } from '../constants'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import fortunerHero from '../assets/fortuner-hero.jpg'
 
 const SERVICES = [
   { icon: Car,   title: 'Instant Rides',       desc: 'Book city rides in seconds. Real-time fare estimate, verified drivers, and live trip tracking.', link: '/ride',   bg: 'bg-blue-50 dark:bg-blue-900/20',   ic: 'text-accent',      emoji: '🚗', color: 'hover:border-blue-300' },
@@ -147,11 +148,14 @@ export default function Home() {
 
             {/* Right — hero image */}
             <div className="hidden lg:block">
-              <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-lg">
+              <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-lg bg-gradient-to-br from-slate-100 via-white to-slate-200 dark:from-slate-800 dark:via-slate-900 dark:to-slate-800 p-5">
                 <img
-                  src="https://images.unsplash.com/photo-1544636331-e26879cd4d9b?w=800&q=85"
-                  alt="EasyRide — Cab in India" loading="lazy"
-                  className="w-full h-[380px] object-cover"/>
+                  src={fortunerHero}
+                  alt="EasyRide - Toyota Fortuner style cab in India"
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  className="w-full h-[340px] object-contain object-center drop-shadow-[0_20px_40px_rgba(15,23,42,0.18)]"/>
               </div>
             </div>
           </div>

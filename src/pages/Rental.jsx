@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Users, Fuel, Check, Star, Copy } from 'lucide-react';
 import { vehicles } from '../data/vehicles';
@@ -11,9 +11,9 @@ import { useConfetti } from '../hooks/useConfetti';
 import { useGlobalToast } from '../App';
 import CustomSelect from '../components/shared/CustomSelect';
 import RentalLocationPicker from '../components/shared/RentalLocationPicker';
-import Receipt from '../components/shared/Receipt';
 import { useAuth } from '../context/AuthContext';
 
+const Receipt = lazy(() => import('../components/shared/Receipt'));
 
 const CATEGORIES = ['All','Sedan','SUV','MPV','MUV'];
 const FUELS      = ['All','Petrol','Diesel','CNG','Electric'];
@@ -51,10 +51,13 @@ export default function Rental() {
   // Scroll to form when vehicle pre-selected from URL
   useEffect(() => {
     if (id && selectedVehicle) {
-      setTimeout(() => document.getElementById('booking-form')?.scrollIntoView({ behavior:'smooth', block:'start' }), 300);
+      const frameId = window.requestAnimationFrame(() => {
+        document.getElementById('booking-form')?.scrollIntoView({ behavior:'smooth', block:'start' });
+      });
+      return () => window.cancelAnimationFrame(frameId);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [id, selectedVehicle]);
 
   // Booking fields
   const [pickupLoc, setPickupLoc] = useState('');
@@ -145,7 +148,7 @@ export default function Rental() {
     if (!validate()) { toast('Please fix all errors before confirming.','error'); return; }
     if (submitting) return;
     setSubmitting(true);
-    setTimeout(() => {
+    window.setTimeout(() => {
       const bid = addBooking({
         vehicle: selectedVehicle.name,
         pickupLocation: pickupLoc, dropLocation: dropLoc,
@@ -163,7 +166,7 @@ export default function Rental() {
       setConfirmed(true);
       setSubmitting(false);
       fireConfetti();
-    }, 600);
+    }, 150);
   };
 
   const copyId = async () => {
@@ -257,7 +260,9 @@ export default function Rental() {
         </div>
 
         {showReceipt && (
-          <Receipt booking={{...fare, id: bookingId, category: selectedVehicle.category, vehicle: selectedVehicle.name, pickupLocation: pickupLoc, dropLocation: dropLoc, pickupDate, returnDate, days, customerName: currentUser ? currentUser.name : nameField.value, status: bookingStatus, createdAt: new Date().toISOString()}} onClose={() => setShowReceipt(false)}/>
+          <Suspense fallback={null}>
+            <Receipt booking={{...fare, id: bookingId, category: selectedVehicle.category, vehicle: selectedVehicle.name, pickupLocation: pickupLoc, dropLocation: dropLoc, pickupDate, returnDate, days, customerName: currentUser ? currentUser.name : nameField.value, status: bookingStatus, createdAt: new Date().toISOString()}} onClose={() => setShowReceipt(false)}/>
+          </Suspense>
         )}
       </div>
     );
@@ -267,7 +272,7 @@ export default function Rental() {
   const recentVehicles = recentViews.map(rid => vehicles.find(v => v.id === rid)).filter(Boolean).slice(0,3);
 
   return (
-    <div className="bg-bg min-h-screen pb-12">
+    <div className="page-bg min-h-screen pb-12">
       <div className="max-w-site mx-auto px-4 lg:px-6 py-8">
         <div className="mb-6">
           <h1 className="font-heading font-bold text-2xl text-primary mb-1">Rent a Car · Bangalore</h1>
@@ -286,7 +291,7 @@ export default function Rental() {
                   {recentVehicles.map(v => (
                     <button key={v.id} onClick={() => handleSelectVehicle(v)}
                       className={`flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg border text-left transition-colors ${
-                        selectedVehicle?.id===v.id ? 'border-accent bg-blue-50' : 'border-border hover:border-gray-300'
+                        selectedVehicle?.id===v.id ? 'border-accent bg-blue-50 dark:bg-blue-900/15' : 'border-border hover:border-gray-300 dark:hover:border-slate-600'
                       }`}>
                       <img src={v.image} alt={v.name} className="w-12 h-8 object-cover rounded" loading="lazy"/>
                       <div>
@@ -372,7 +377,7 @@ export default function Rental() {
                     <div className="w-[100px] shrink-0 h-[70px] relative rounded-md overflow-hidden bg-slate-100 dark:bg-slate-800 border-none">
                       <img src={v.image} alt={v.name} className="w-full h-full object-cover" loading="lazy"/>
                       {!v.available && (
-                        <div className="absolute inset-0 bg-white/60 flex items-center justify-center">
+                        <div className="absolute inset-0 bg-white/60 dark:bg-slate-950/65 flex items-center justify-center">
                           <span className="text-[9px] uppercase font-bold text-red-600 tracking-wider">Booked</span>
                         </div>
                       )}
