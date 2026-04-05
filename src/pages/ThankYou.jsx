@@ -13,7 +13,7 @@ export default function ThankYou({ userName, city, state }) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       navigate('/', { replace: true });
-    }, 500);
+    }, 4000);
     return () => window.clearTimeout(timer);
   }, [navigate]);
 

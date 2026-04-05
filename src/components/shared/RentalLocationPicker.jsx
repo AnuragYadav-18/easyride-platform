@@ -301,7 +301,8 @@ export default function RentalLocationPicker({
       onDropLoc(pickupLoc)
       setDropCity(pickupCity)
     }
-  }, [returnSame, pickupCity, pickupLoc, onDropLoc])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnSame, pickupCity, pickupLoc])
 
   const handleStateChange = nextState => {
     setState(nextState)

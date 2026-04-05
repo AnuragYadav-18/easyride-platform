@@ -7,7 +7,7 @@ import { getStoredDarkMode, setStoredDarkMode } from '../utils/themePreference'
 import BrandLogo from '../components/shared/BrandLogo'
 
 const ACCOUNT_LOOKUP_DELAY_MS = 120
-const POST_LOGIN_REDIRECT_MS = 350
+const POST_LOGIN_REDIRECT_MS = 500
 
 function ForgotModal({ onClose }) {
   const { accountExists, resetPassword } = useAuth()

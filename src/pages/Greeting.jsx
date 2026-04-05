@@ -23,11 +23,11 @@ export default function Greeting() {
     return () => clearInterval(t);
   }, []);
 
-  // Fast auto-redirect
+  // Auto-redirect
   useEffect(() => {
     const timer = window.setTimeout(() => {
       navigate('/', { replace: true });
-    }, 450);
+    }, 3500);
     return () => window.clearTimeout(timer);
   }, [navigate]);
 

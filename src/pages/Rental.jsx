@@ -127,10 +127,10 @@ export default function Rental() {
     const e = {};
     if (!selectedVehicle) e.vehicle = 'Please select a vehicle.';
     if (!pickupLoc)       e.pickupLoc = 'Search and select a pick-up location.';
-    if (!dropLoc)         e.dropLoc = 'Search and select a drop-off location.';
-    if (pickupLoc && dropLoc && pickupLoc.toLowerCase() === dropLoc.toLowerCase()) {
-      e.dropLoc = 'Pick-up and drop locations must be different.';
-    }
+    
+    const finalDropLoc = dropLoc || pickupLoc; // Fallback to pickupLoc
+    if (!finalDropLoc)    e.dropLoc = 'Search and select a drop-off location.';
+    
     if (!pickupDate)       e.pickupDate = 'Select pickup date.';
     if (!returnDate)       e.returnDate = 'Select return date.';
     if (pickupDate && returnDate) {
@@ -145,13 +145,16 @@ export default function Rental() {
   };
 
   const handleConfirm = () => {
-    if (!validate()) { toast('Please fix all errors before confirming.','error'); return; }
+    if (!validate()) { 
+      setErrors(prev => { toast('Errors: ' + JSON.stringify(prev), 'error'); return prev; });
+      return; 
+    }
     if (submitting) return;
     setSubmitting(true);
     window.setTimeout(() => {
       const bid = addBooking({
         vehicle: selectedVehicle.name,
-        pickupLocation: pickupLoc, dropLocation: dropLoc,
+        pickupLocation: pickupLoc, dropLocation: dropLoc || pickupLoc,
         pickupDate, returnDate, days,
         chauffeur, airport,
         promoCode: promoApplied ? promoCode.toUpperCase() : null,
