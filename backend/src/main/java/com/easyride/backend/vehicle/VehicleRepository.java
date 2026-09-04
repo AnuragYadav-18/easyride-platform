@@ -9,7 +9,7 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     long countByOwnerId(Long ownerId);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Vehicle v set v.owner = (select u from User u where u.id = :newOwnerId) where v.owner.id = :oldOwnerId")
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE vehicles SET owner_id = :newOwnerId, updated_at = CURRENT_TIMESTAMP WHERE owner_id = :oldOwnerId", nativeQuery = true)
     int transferOwnership(@Param("oldOwnerId") Long oldOwnerId, @Param("newOwnerId") Long newOwnerId);
 }
