@@ -62,8 +62,11 @@ public class AdminService {
     }
 
     public void deleteMidAdmin(Long id) {
-        User user = findMidAdmin(id);
-        users.delete(user);
+        findMidAdmin(id);
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Mid Admin deletion is temporarily disabled until vehicle and driver ownership transfer is implemented"
+        );
     }
 
     private User findMidAdmin(Long id) {
