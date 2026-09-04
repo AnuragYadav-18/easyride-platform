@@ -5,11 +5,14 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface DriverRepository extends JpaRepository<Driver, Long> {
 
     long countByOwnerId(Long ownerId);
+
+    List<Driver> findByOwnerIdOrderByIdAsc(Long ownerId);
 
     Optional<Driver> findByPhone(String phone);
 
