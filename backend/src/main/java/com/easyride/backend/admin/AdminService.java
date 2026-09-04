@@ -24,8 +24,7 @@ public class AdminService {
     }
 
     public List<MidAdminResponse> listMidAdmins() {
-        return users.findAll().stream()
-                .filter(user -> user.getRole() == Role.MID_ADMIN)
+        return users.findAllByRoleOrderByIdAsc(Role.MID_ADMIN).stream()
                 .map(MidAdminResponse::from)
                 .toList();
     }
