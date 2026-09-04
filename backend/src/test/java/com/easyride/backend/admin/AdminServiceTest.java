@@ -95,16 +95,16 @@ class AdminServiceTest {
     }
 
     @Test
-    void listMidAdminsReturnsOnlyMidAdminRole() {
+    void listMidAdminsQueriesOnlyMidAdminRole() {
         User midAdmin = user(10L, Role.MID_ADMIN, false);
-        User normalUser = user(11L, Role.USER, false);
-        when(users.findAll()).thenReturn(List.of(midAdmin, normalUser));
+        when(users.findAllByRoleOrderByIdAsc(Role.MID_ADMIN)).thenReturn(List.of(midAdmin));
 
         var result = service.listMidAdmins();
 
         assertEquals(1, result.size());
         assertEquals(10L, result.get(0).id());
-        verify(users).findAll();
+        verify(users).findAllByRoleOrderByIdAsc(Role.MID_ADMIN);
+        verify(users, never()).findAll();
     }
 
     @Test
