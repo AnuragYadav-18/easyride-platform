@@ -1,15 +1,10 @@
 import { apiRequest } from './apiClient';
 
-const toBackendDriver = (driver, includeOwner = false) => {
-  const payload = {
-    name: driver.name?.trim(),
-    phone: driver.phone?.trim(),
-    licenseNumber: (driver.licenseNumber || driver.license || '').trim().toUpperCase(),
-  };
-
-  if (includeOwner) payload.ownerId = driver.addedBy ?? null;
-  return payload;
-};
+const toBackendDriver = (driver) => ({
+  name: driver.name?.trim(),
+  phone: driver.phone?.trim(),
+  licenseNumber: (driver.licenseNumber || driver.license || '').trim().toUpperCase(),
+});
 
 const fromBackendDriver = (driver) => ({
   ...driver,
@@ -24,7 +19,7 @@ export const driverApi = {
   get: (id) => apiRequest(`/api/drivers/${id}`).then(fromBackendDriver),
   create: (driver) => apiRequest('/api/drivers', {
     method: 'POST',
-    body: toBackendDriver(driver, true),
+    body: toBackendDriver(driver),
   }).then(fromBackendDriver),
   update: (id, driver) => apiRequest(`/api/drivers/${id}`, {
     method: 'PUT',
