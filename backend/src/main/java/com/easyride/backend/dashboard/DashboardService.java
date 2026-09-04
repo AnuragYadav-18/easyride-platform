@@ -4,14 +4,18 @@ import com.easyride.backend.driver.DriverRepository;
 import com.easyride.backend.user.Role;
 import com.easyride.backend.user.User;
 import com.easyride.backend.user.UserRepository;
+import com.easyride.backend.vehicle.Vehicle;
 import com.easyride.backend.vehicle.VehicleRepository;
 import com.easyride.backend.vehicle.VehicleStatus;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static com.easyride.backend.dashboard.DashboardDtos.*;
@@ -32,30 +36,60 @@ public class DashboardService {
     public MidAdminDashboardResponse midAdmin(String email) {
         User actor = actor(email);
         requireRole(actor, Role.MID_ADMIN);
+
         return new MidAdminDashboardResponse(
                 vehicles.countByOwnerId(actor.getId()),
                 toStatusMap(vehicles.countGroupedByStatusForOwner(actor.getId())),
-                drivers.countByOwnerId(actor.getId())
+                drivers.countByOwnerId(actor.getId()),
+                summarize(vehicles.findTop5ByOwnerIdOrderByUpdatedAtDesc(actor.getId()))
         );
     }
 
     @Transactional(readOnly = true)
-    public SuperAdminDashboardResponse superAdmin() {
+    public SuperAdminDashboardResponse superAdmin(String email) {
+        User actor = actor(email);
+        requireRole(actor, Role.SUPER_ADMIN);
+
         return new SuperAdminDashboardResponse(
                 users.count(),
                 users.countByRole(Role.MID_ADMIN),
                 users.countByRole(Role.SUPER_ADMIN),
                 vehicles.count(),
                 toStatusMap(vehicles.countGroupedByStatus()),
-                drivers.count()
+                drivers.count(),
+                summarize(vehicles.findTop5ByStatusOrderByUpdatedAtDesc(VehicleStatus.PENDING))
         );
     }
 
-    private Map<String, Long> toStatusMap(java.util.List<VehicleRepository.StatusCount> rows) {
+    private List<VehicleSummary> summarize(List<Vehicle> source) {
+        List<VehicleSummary> result = new ArrayList<>(source.size());
+        for (Vehicle vehicle : source) {
+            User owner = vehicle.getOwner();
+            result.add(new VehicleSummary(
+                    vehicle.getId(),
+                    vehicle.getName(),
+                    vehicle.getModel(),
+                    vehicle.getRegistrationNumber(),
+                    vehicle.getCategory(),
+                    vehicle.getVehicleType().name().toLowerCase(),
+                    vehicle.getStatus().name().toLowerCase(),
+                    owner.getId(),
+                    owner.getName(),
+                    vehicle.getUpdatedAt()
+            ));
+        }
+        return result;
+    }
+
+    private Map<String, Long> toStatusMap(List<VehicleRepository.StatusCount> rows) {
         EnumMap<VehicleStatus, Long> counts = new EnumMap<>(VehicleStatus.class);
-        for (VehicleStatus status : VehicleStatus.values()) counts.put(status, 0L);
-        for (VehicleRepository.StatusCount row : rows) counts.put(row.getStatus(), row.getCount());
-        Map<String, Long> result = new java.util.LinkedHashMap<>();
+        for (VehicleStatus status : VehicleStatus.values()) {
+            counts.put(status, 0L);
+        }
+        for (VehicleRepository.StatusCount row : rows) {
+            counts.put(row.getStatus(), row.getCount());
+        }
+        Map<String, Long> result = new LinkedHashMap<>();
         counts.forEach((status, count) -> result.put(status.name().toLowerCase(), count));
         return result;
     }
