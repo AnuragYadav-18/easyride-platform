@@ -9,7 +9,7 @@ public interface DriverRepository extends JpaRepository<Driver, Long> {
 
     long countByOwnerId(Long ownerId);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update Driver d set d.owner = (select u from User u where u.id = :newOwnerId) where d.owner.id = :oldOwnerId")
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE drivers SET owner_id = :newOwnerId, updated_at = CURRENT_TIMESTAMP WHERE owner_id = :oldOwnerId", nativeQuery = true)
     int transferOwnership(@Param("oldOwnerId") Long oldOwnerId, @Param("newOwnerId") Long newOwnerId);
 }
