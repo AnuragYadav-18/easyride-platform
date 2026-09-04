@@ -1,7 +1,5 @@
 package com.easyride.backend.driver;
 
-import jakarta.validation.constraints.DecimalMax;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -16,7 +14,6 @@ public final class DriverDtos {
             @NotBlank @Size(min = 2, max = 120) String name,
             @NotBlank @Pattern(regexp = "[6-9][0-9]{9}", message = "Phone must be a valid 10-digit Indian mobile number") String phone,
             @NotBlank @Size(min = 4, max = 40) String licenseNumber,
-            @DecimalMin("0.00") @DecimalMax("5.00") BigDecimal rating,
             Long ownerId) {}
 
     public record UpdateDriverRequest(
