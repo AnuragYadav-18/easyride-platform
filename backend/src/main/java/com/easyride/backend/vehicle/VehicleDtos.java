@@ -30,8 +30,7 @@ public final class VehicleDtos {
             @Size(max = 1000) String features,
             @NotNull VehicleType vehicleType,
             @Size(max = 60) String badge,
-            @Size(max = 500) String imageUrl,
-            Long ownerId) {}
+            @Size(max = 500) String imageUrl) {}
 
     public record UpdateVehicleRequest(
             @NotBlank @Size(max = 120) String name,
