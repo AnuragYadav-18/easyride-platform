@@ -133,13 +133,16 @@ class AdminServiceTest {
     }
 
     @Test
-    void deleteMidAdminDeletesOnlyMidAdmin() {
+    void deleteMidAdminIsGuardedUntilOwnershipTransferExists() {
         User midAdmin = user(10L, Role.MID_ADMIN, false);
         when(users.findById(10L)).thenReturn(Optional.of(midAdmin));
 
-        service.deleteMidAdmin(10L);
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class, () -> service.deleteMidAdmin(10L));
 
-        verify(users).delete(midAdmin);
+        assertEquals(409, exception.getStatusCode().value());
+        assertTrue(exception.getReason().contains("ownership transfer"));
+        verify(users, never()).delete(any());
     }
 
     @Test
