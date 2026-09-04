@@ -14,7 +14,6 @@ import java.util.Optional;
 
 import static com.easyride.backend.driver.DriverDtos.*;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -98,7 +97,7 @@ class DriverServiceTest {
     }
 
     private CreateDriverRequest request(Long ownerId, String license) {
-        return new CreateDriverRequest("Driver", "9000000000", license, null, ownerId);
+        return new CreateDriverRequest("Driver", "9000000000", license, ownerId);
     }
 
     private User user(String email, Long id, Role role) {
