@@ -1,24 +1,28 @@
 import { apiRequest } from './apiClient';
 
-const toBackendVehicle = (vehicle) => ({
-  name: vehicle.name?.trim(),
-  model: vehicle.model?.trim(),
-  modelYear: Number(vehicle.year),
-  category: vehicle.category,
-  fuel: vehicle.fuel,
-  seats: Number(vehicle.seats),
-  transmission: vehicle.transmission,
-  registrationNumber: vehicle.regNumber?.trim().toUpperCase(),
-  baseFare: vehicle.baseFare === '' ? null : Number(vehicle.baseFare),
-  perKm: vehicle.perKm === '' ? null : Number(vehicle.perKm),
-  pricePerDay: vehicle.pricePerDay === '' ? null : Number(vehicle.pricePerDay),
-  pricePerHour: vehicle.pricePerHour === '' ? null : Number(vehicle.pricePerHour),
-  features: vehicle.features?.trim() || null,
-  vehicleType: String(vehicle.vehicleType || 'ride').toUpperCase(),
-  badge: vehicle.badge || null,
-  imageUrl: vehicle.imageUrl || vehicle.image || null,
-  ownerId: vehicle.addedBy ?? null,
-});
+const toBackendVehicle = (vehicle, includeOwner = false) => {
+  const payload = {
+    name: vehicle.name?.trim(),
+    model: vehicle.model?.trim(),
+    modelYear: Number(vehicle.year),
+    category: vehicle.category,
+    fuel: vehicle.fuel,
+    seats: Number(vehicle.seats),
+    transmission: vehicle.transmission,
+    registrationNumber: vehicle.regNumber?.trim().toUpperCase(),
+    baseFare: vehicle.baseFare === '' ? null : Number(vehicle.baseFare),
+    perKm: vehicle.perKm === '' ? null : Number(vehicle.perKm),
+    pricePerDay: vehicle.pricePerDay === '' ? null : Number(vehicle.pricePerDay),
+    pricePerHour: vehicle.pricePerHour === '' ? null : Number(vehicle.pricePerHour),
+    features: vehicle.features?.trim() || null,
+    vehicleType: String(vehicle.vehicleType || 'ride').toUpperCase(),
+    badge: vehicle.badge || null,
+    imageUrl: vehicle.imageUrl || vehicle.image || null,
+  };
+
+  if (includeOwner) payload.ownerId = vehicle.addedBy ?? null;
+  return payload;
+};
 
 const fromBackendVehicle = (vehicle) => ({
   ...vehicle,
@@ -31,12 +35,14 @@ const fromBackendVehicle = (vehicle) => ({
   status: String(vehicle.status).toLowerCase(),
 });
 
+const mapList = (vehicles) => vehicles.map(fromBackendVehicle);
+
 export const vehicleApi = {
-  list: (all = false) => apiRequest(`/api/vehicles?all=${all}`),
-  get: (id) => apiRequest(`/api/vehicles/${id}`),
+  list: (all = false) => apiRequest(`/api/vehicles?all=${all}`).then(mapList),
+  get: (id) => apiRequest(`/api/vehicles/${id}`).then(fromBackendVehicle),
   create: (vehicle) => apiRequest('/api/vehicles', {
     method: 'POST',
-    body: toBackendVehicle(vehicle),
+    body: toBackendVehicle(vehicle, true),
   }).then(fromBackendVehicle),
   update: (id, vehicle) => apiRequest(`/api/vehicles/${id}`, {
     method: 'PATCH',
