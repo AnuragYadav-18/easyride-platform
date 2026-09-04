@@ -3,6 +3,7 @@ package com.easyride.backend.admin;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -45,8 +46,8 @@ public class AdminController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        adminService.deleteMidAdmin(id);
+    public ResponseEntity<Void> delete(@PathVariable Long id, Authentication authentication) {
+        adminService.deleteMidAdmin(id, authentication.getName());
         return ResponseEntity.noContent().build();
     }
 
