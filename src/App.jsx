@@ -37,7 +37,9 @@ const About = lazy(() => loadAboutContact().then(mod => ({ default: mod.About })
 const Contact = lazy(() => loadAboutContact().then(mod => ({ default: mod.Contact })))
 const SuperAdmin = lazy(loadSuperAdmin)
 const SuperAdminMidAdmins = lazy(() => import('./pages/SuperAdminMidAdmins'))
+const SuperAdminVehiclesBackend = lazy(() => import('./pages/SuperAdminVehiclesBackend'))
 const MidAdmin = lazy(loadMidAdmin)
+const MidAdminVehiclesBackend = lazy(() => import('./pages/MidAdminVehiclesBackend'))
 
 export const ToastCtx = createContext(null)
 export const useGlobalToast = () => useContext(ToastCtx)
@@ -202,7 +204,9 @@ function AppRoutes() {
             <Route path="/thankyou" element={<TYPage />} />
 
             <Route path="/superadmin/admins" element={<SuperOnly><SuperAdminMidAdmins /></SuperOnly>} />
+            <Route path="/superadmin/vehicles" element={<SuperOnly><SuperAdminVehiclesBackend /></SuperOnly>} />
             <Route path="/superadmin/*" element={<SuperOnly><SuperAdmin /></SuperOnly>} />
+            <Route path="/midadmin/vehicles" element={<MidOnly><MidAdminVehiclesBackend /></MidOnly>} />
             <Route path="/midadmin/*" element={<MidOnly><MidAdmin /></MidOnly>} />
 
             <Route path="/" element={<Layout><Home /></Layout>} />
