@@ -53,7 +53,6 @@ class OwnershipTransferRepositoryTest {
 
         assertThat(vehicles.transferOwnership(midAdmin.getId(), superAdmin.getId())).isEqualTo(1);
         assertThat(drivers.transferOwnership(midAdmin.getId(), superAdmin.getId())).isEqualTo(1);
-
         assertThat(vehicles.findById(vehicle.getId()).orElseThrow().getOwner().getId()).isEqualTo(superAdmin.getId());
         assertThat(drivers.findById(driver.getId()).orElseThrow().getOwner().getId()).isEqualTo(superAdmin.getId());
         assertThat(vehicles.countByOwnerId(midAdmin.getId())).isZero();
