@@ -25,12 +25,8 @@ public class VehicleService {
     @Transactional(readOnly = true)
     public List<VehicleResponse> list(String email, boolean all) {
         User actor = actor(email);
-        if (all && actor.getRole() == Role.SUPER_ADMIN) {
-            return vehicles.findAll().stream().map(VehicleResponse::from).toList();
-        }
-        return vehicles.findAll().stream()
-                .filter(v -> v.getOwner().getId().equals(actor.getId()))
-                .map(VehicleResponse::from).toList();
+        if (all && actor.getRole() == Role.SUPER_ADMIN) return vehicles.findAll().stream().map(VehicleResponse::from).toList();
+        return vehicles.findAll().stream().filter(v -> v.getOwner().getId().equals(actor.getId())).map(VehicleResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
@@ -44,8 +40,12 @@ public class VehicleService {
     public VehicleResponse create(CreateVehicleRequest request, String email) {
         User actor = actor(email);
         User owner = resolveOwner(request.ownerId(), actor);
+        String registration = normalizeRegistration(request.registrationNumber());
+        if (vehicles.findByRegistrationNumberIgnoreCase(registration).isPresent())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Registration number is already in use");
         Vehicle vehicle = new Vehicle();
         apply(vehicle, request);
+        vehicle.setRegistrationNumber(registration);
         vehicle.setOwner(owner);
         vehicle.setStatus(VehicleStatus.PENDING);
         vehicle.setAvailable(false);
@@ -56,7 +56,12 @@ public class VehicleService {
     public VehicleResponse update(Long id, UpdateVehicleRequest request, String email) {
         Vehicle vehicle = find(id);
         authorize(vehicle, actor(email));
+        String registration = normalizeRegistration(request.registrationNumber());
+        vehicles.findByRegistrationNumberIgnoreCase(registration).ifPresent(existing -> {
+            if (!existing.getId().equals(id)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Registration number is already in use");
+        });
         apply(vehicle, request);
+        vehicle.setRegistrationNumber(registration);
         vehicle.touch();
         return VehicleResponse.from(vehicles.save(vehicle));
     }
@@ -65,9 +70,8 @@ public class VehicleService {
     public VehicleResponse updateStatus(Long id, VehicleStatus status, String email) {
         Vehicle vehicle = find(id);
         User actor = actor(email);
-        if (actor.getRole() != Role.SUPER_ADMIN) {
+        if (actor.getRole() != Role.SUPER_ADMIN)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Super Admin can change vehicle status");
-        }
         vehicle.setStatus(status);
         if (status != VehicleStatus.APPROVED) vehicle.setAvailable(false);
         vehicle.touch();
@@ -78,9 +82,8 @@ public class VehicleService {
     public VehicleResponse updateAvailability(Long id, boolean available, String email) {
         Vehicle vehicle = find(id);
         authorize(vehicle, actor(email));
-        if (available && vehicle.getStatus() != VehicleStatus.APPROVED) {
+        if (available && vehicle.getStatus() != VehicleStatus.APPROVED)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only approved vehicles can be available");
-        }
         vehicle.setAvailable(available);
         vehicle.touch();
         return VehicleResponse.from(vehicles.save(vehicle));
@@ -95,16 +98,13 @@ public class VehicleService {
 
     private User resolveOwner(Long ownerId, User actor) {
         if (actor.getRole() == Role.MID_ADMIN) {
-            if (ownerId != null && !ownerId.equals(actor.getId()))
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Mid Admin can only create owned vehicles");
+            if (ownerId != null && !ownerId.equals(actor.getId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Mid Admin can only create owned vehicles");
             return actor;
         }
-        if (actor.getRole() != Role.SUPER_ADMIN)
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vehicle management requires admin access");
+        if (actor.getRole() != Role.SUPER_ADMIN) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vehicle management requires admin access");
         if (ownerId == null) return actor;
         User owner = users.findById(ownerId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Owner not found"));
-        if (owner.getRole() == Role.USER)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vehicle owner must be an admin");
+        if (owner.getRole() == Role.USER) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vehicle owner must be an admin");
         return owner;
     }
 
@@ -121,16 +121,18 @@ public class VehicleService {
         return vehicles.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
     }
 
+    private String normalizeRegistration(String value) { return value.trim().toUpperCase(); }
+
     private void apply(Vehicle v, CreateVehicleRequest r) {
         v.setName(r.name().trim()); v.setModel(r.model().trim()); v.setModelYear(r.modelYear()); v.setCategory(r.category().trim());
-        v.setFuel(r.fuel().trim()); v.setSeats(r.seats()); v.setTransmission(r.transmission().trim()); v.setRegistrationNumber(r.registrationNumber().trim().toUpperCase());
+        v.setFuel(r.fuel().trim()); v.setSeats(r.seats()); v.setTransmission(r.transmission().trim());
         v.setBaseFare(r.baseFare()); v.setPerKm(r.perKm()); v.setPricePerDay(r.pricePerDay()); v.setPricePerHour(r.pricePerHour()); v.setFeatures(r.features());
         v.setVehicleType(r.vehicleType()); v.setBadge(r.badge()); v.setImageUrl(r.imageUrl());
     }
 
     private void apply(Vehicle v, UpdateVehicleRequest r) {
         v.setName(r.name().trim()); v.setModel(r.model().trim()); v.setModelYear(r.modelYear()); v.setCategory(r.category().trim());
-        v.setFuel(r.fuel().trim()); v.setSeats(r.seats()); v.setTransmission(r.transmission().trim()); v.setRegistrationNumber(r.registrationNumber().trim().toUpperCase());
+        v.setFuel(r.fuel().trim()); v.setSeats(r.seats()); v.setTransmission(r.transmission().trim());
         v.setBaseFare(r.baseFare()); v.setPerKm(r.perKm()); v.setPricePerDay(r.pricePerDay()); v.setPricePerHour(r.pricePerHour()); v.setFeatures(r.features());
         v.setVehicleType(r.vehicleType()); v.setBadge(r.badge()); v.setImageUrl(r.imageUrl());
     }
