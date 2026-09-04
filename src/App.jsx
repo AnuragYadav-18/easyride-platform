@@ -36,6 +36,7 @@ const Profile = lazy(loadProfile)
 const About = lazy(() => loadAboutContact().then(mod => ({ default: mod.About })))
 const Contact = lazy(() => loadAboutContact().then(mod => ({ default: mod.Contact })))
 const SuperAdmin = lazy(loadSuperAdmin)
+const SuperAdminMidAdmins = lazy(() => import('./pages/SuperAdminMidAdmins'))
 const MidAdmin = lazy(loadMidAdmin)
 
 export const ToastCtx = createContext(null)
@@ -200,6 +201,7 @@ function AppRoutes() {
             <Route path="/greeting" element={<Greeting />} />
             <Route path="/thankyou" element={<TYPage />} />
 
+            <Route path="/superadmin/admins" element={<SuperOnly><SuperAdminMidAdmins /></SuperOnly>} />
             <Route path="/superadmin/*" element={<SuperOnly><SuperAdmin /></SuperOnly>} />
             <Route path="/midadmin/*" element={<MidOnly><MidAdmin /></MidOnly>} />
 
