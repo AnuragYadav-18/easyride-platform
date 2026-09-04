@@ -6,7 +6,7 @@ import com.easyride.backend.user.User;
 import com.easyride.backend.user.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.AuthenticationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -54,7 +54,7 @@ public class AuthService {
         String email = request.email().trim().toLowerCase();
         try {
             authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, request.password()));
-        } catch (BadCredentialsException ex) {
+        } catch (AuthenticationException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
         return authenticate(findByEmail(email));
