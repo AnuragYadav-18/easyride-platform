@@ -33,8 +33,7 @@ public class AuthController {
 
     @GetMapping("/me")
     public ResponseEntity<UserResponse> me(Authentication authentication) {
-        return ResponseEntity.ok(authService.updateProfile(authentication.getName(),
-                new UpdateProfileRequest(authentication.getName(), null, null, null, null)));
+        return ResponseEntity.ok(authService.getCurrentUser(authentication.getName()));
     }
 
     @PatchMapping("/profile")
