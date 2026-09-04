@@ -26,7 +26,7 @@ public class DashboardController {
 
     @GetMapping("/admin/dashboard")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ResponseEntity<SuperAdminDashboardResponse> superAdmin() {
-        return ResponseEntity.ok(dashboardService.superAdmin());
+    public ResponseEntity<SuperAdminDashboardResponse> superAdmin(Authentication authentication) {
+        return ResponseEntity.ok(dashboardService.superAdmin(authentication.getName()));
     }
 }
