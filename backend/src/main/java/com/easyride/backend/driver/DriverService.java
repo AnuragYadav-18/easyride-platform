@@ -25,11 +25,10 @@ public class DriverService {
     @Transactional(readOnly = true)
     public List<DriverResponse> list(String email, boolean all) {
         User actor = actor(email);
-        return drivers.findAll().stream()
-                .filter(driver -> (all && actor.getRole() == Role.SUPER_ADMIN)
-                        || driver.getOwner().getId().equals(actor.getId()))
-                .map(DriverResponse::from)
-                .toList();
+        List<Driver> result = actor.getRole() == Role.SUPER_ADMIN && all
+                ? drivers.findAll()
+                : drivers.findByOwnerIdOrderByIdAsc(actor.getId());
+        return result.stream().map(DriverResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
