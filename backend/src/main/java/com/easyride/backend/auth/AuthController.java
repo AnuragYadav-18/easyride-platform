@@ -37,7 +37,7 @@ public class AuthController {
     }
 
     @PatchMapping("/profile")
-    public ResponseEntity<UserResponse> updateProfile(Authentication authentication,
+    public ResponseEntity<AuthResponse> updateProfile(Authentication authentication,
                                                        @Valid @RequestBody UpdateProfileRequest request) {
         return ResponseEntity.ok(authService.updateProfile(authentication.getName(), request));
     }
