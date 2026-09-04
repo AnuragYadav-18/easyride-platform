@@ -1,8 +1,10 @@
 package com.easyride.backend.admin;
 
+import com.easyride.backend.driver.DriverRepository;
 import com.easyride.backend.user.Role;
 import com.easyride.backend.user.User;
 import com.easyride.backend.user.UserRepository;
+import com.easyride.backend.vehicle.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,11 +31,17 @@ class AdminServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private VehicleRepository vehicles;
+
+    @Mock
+    private DriverRepository drivers;
+
     private AdminService service;
 
     @BeforeEach
     void setUp() {
-        service = new AdminService(users, passwordEncoder);
+        service = new AdminService(users, passwordEncoder, vehicles, drivers);
     }
 
     @Test
@@ -133,15 +141,36 @@ class AdminServiceTest {
     }
 
     @Test
-    void deleteMidAdminIsGuardedUntilOwnershipTransferExists() {
+    void deleteMidAdminTransfersVehicleAndDriverOwnershipBeforeDelete() {
         User midAdmin = user(10L, Role.MID_ADMIN, false);
+        User superAdmin = user(1L, Role.SUPER_ADMIN, false);
+        superAdmin.setEmail("superadmin@example.com");
         when(users.findById(10L)).thenReturn(Optional.of(midAdmin));
+        when(users.findByEmailIgnoreCase("superadmin@example.com")).thenReturn(Optional.of(superAdmin));
+        when(vehicles.transferOwnership(10L, 1L)).thenReturn(3);
+        when(drivers.transferOwnership(10L, 1L)).thenReturn(2);
+
+        service.deleteMidAdmin(10L, "superadmin@example.com");
+
+        verify(vehicles).transferOwnership(10L, 1L);
+        verify(drivers).transferOwnership(10L, 1L);
+        verify(users).delete(midAdmin);
+    }
+
+    @Test
+    void deleteMidAdminRequiresSuperAdminPrincipal() {
+        User midAdmin = user(10L, Role.MID_ADMIN, false);
+        User normalUser = user(1L, Role.USER, false);
+        normalUser.setEmail("user@example.com");
+        when(users.findById(10L)).thenReturn(Optional.of(midAdmin));
+        when(users.findByEmailIgnoreCase("user@example.com")).thenReturn(Optional.of(normalUser));
 
         ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class, () -> service.deleteMidAdmin(10L));
+                ResponseStatusException.class,
+                () -> service.deleteMidAdmin(10L, "user@example.com"));
 
-        assertEquals(409, exception.getStatusCode().value());
-        assertTrue(exception.getReason().contains("ownership transfer"));
+        assertEquals(403, exception.getStatusCode().value());
+        verifyNoInteractions(vehicles, drivers);
         verify(users, never()).delete(any());
     }
 
@@ -150,9 +179,11 @@ class AdminServiceTest {
         when(users.findById(99L)).thenReturn(Optional.empty());
 
         ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class, () -> service.deleteMidAdmin(99L));
+                ResponseStatusException.class,
+                () -> service.deleteMidAdmin(99L, "superadmin@example.com"));
 
         assertEquals(404, exception.getStatusCode().value());
+        verifyNoInteractions(vehicles, drivers);
         verify(users, never()).delete(any());
     }
 
