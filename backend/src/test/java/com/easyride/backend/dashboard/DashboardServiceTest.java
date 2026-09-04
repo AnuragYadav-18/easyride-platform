@@ -25,8 +25,10 @@ class DashboardServiceTest {
         User admin = mockUser(10L, Role.MID_ADMIN, "admin@example.com");
         when(users.findByEmailIgnoreCase("admin@example.com")).thenReturn(java.util.Optional.of(admin));
         when(vehicles.countByOwnerId(10L)).thenReturn(4L);
-        when(vehicles.countGroupedByStatusForOwner(10L)).thenReturn(List.of(status(VehicleStatus.APPROVED, 3L), status(VehicleStatus.PENDING, 1L)));
+        when(vehicles.countGroupedByStatusForOwner(10L)).thenReturn(List.of(
+                status(VehicleStatus.APPROVED, 3L), status(VehicleStatus.PENDING, 1L)));
         when(drivers.countByOwnerId(10L)).thenReturn(2L);
+        when(vehicles.findTop5ByOwnerIdOrderByUpdatedAtDesc(10L)).thenReturn(List.of());
 
         var result = service.midAdmin("admin@example.com");
 
@@ -35,20 +37,25 @@ class DashboardServiceTest {
         assertEquals(1L, result.vehicleStatusCounts().get("pending"));
         assertEquals(0L, result.vehicleStatusCounts().get("rejected"));
         assertEquals(2L, result.driverCount());
+        assertEquals(0, result.recentVehicles().size());
         verify(vehicles, never()).findAll();
         verify(drivers, never()).findAll();
     }
 
     @Test
     void superAdminUsesPlatformAggregateQueries() {
+        User admin = mockUser(1L, Role.SUPER_ADMIN, "super@example.com");
+        when(users.findByEmailIgnoreCase("super@example.com")).thenReturn(java.util.Optional.of(admin));
         when(users.count()).thenReturn(20L);
         when(users.countByRole(Role.MID_ADMIN)).thenReturn(3L);
         when(users.countByRole(Role.SUPER_ADMIN)).thenReturn(1L);
         when(vehicles.count()).thenReturn(8L);
-        when(vehicles.countGroupedByStatus()).thenReturn(List.of(status(VehicleStatus.APPROVED, 5L), status(VehicleStatus.PENDING, 2L), status(VehicleStatus.REJECTED, 1L)));
+        when(vehicles.countGroupedByStatus()).thenReturn(List.of(
+                status(VehicleStatus.APPROVED, 5L), status(VehicleStatus.PENDING, 2L), status(VehicleStatus.REJECTED, 1L)));
         when(drivers.count()).thenReturn(6L);
+        when(vehicles.findTop5ByStatusOrderByUpdatedAtDesc(VehicleStatus.PENDING)).thenReturn(List.of());
 
-        var result = service.superAdmin();
+        var result = service.superAdmin("super@example.com");
 
         assertEquals(20L, result.userCount());
         assertEquals(3L, result.midAdminCount());
@@ -56,6 +63,7 @@ class DashboardServiceTest {
         assertEquals(8L, result.vehicleCount());
         assertEquals(5L, result.vehicleStatusCounts().get("approved"));
         assertEquals(6L, result.driverCount());
+        assertEquals(0, result.pendingVehicles().size());
         verify(vehicles, never()).findAll();
         verify(drivers, never()).findAll();
     }
@@ -65,6 +73,14 @@ class DashboardServiceTest {
         User user = mockUser(11L, Role.USER, "user@example.com");
         when(users.findByEmailIgnoreCase("user@example.com")).thenReturn(java.util.Optional.of(user));
         assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.midAdmin("user@example.com"));
+        verifyNoInteractions(vehicles, drivers);
+    }
+
+    @Test
+    void superAdminRejectsNonSuperAdmin() {
+        User user = mockUser(11L, Role.MID_ADMIN, "admin@example.com");
+        when(users.findByEmailIgnoreCase("admin@example.com")).thenReturn(java.util.Optional.of(user));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.superAdmin("admin@example.com"));
         verifyNoInteractions(vehicles, drivers);
     }
 
