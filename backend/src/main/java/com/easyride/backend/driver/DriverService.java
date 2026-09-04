@@ -26,7 +26,8 @@ public class DriverService {
     public List<DriverResponse> list(String email, boolean all) {
         User actor = actor(email);
         return drivers.findAll().stream()
-                .filter(driver -> all && actor.getRole() == Role.SUPER_ADMIN || driver.getOwner().getId().equals(actor.getId()))
+                .filter(driver -> (all && actor.getRole() == Role.SUPER_ADMIN)
+                        || driver.getOwner().getId().equals(actor.getId()))
                 .map(DriverResponse::from)
                 .toList();
     }
@@ -42,11 +43,15 @@ public class DriverService {
     public DriverResponse create(CreateDriverRequest request, String email) {
         User actor = actor(email);
         User owner = resolveOwner(request.ownerId(), actor);
+        String phone = request.phone().trim();
+        String license = request.licenseNumber().trim().toUpperCase();
+        ensureUnique(phone, license, null);
+
         Driver driver = new Driver();
         driver.setOwner(owner);
         driver.setName(request.name().trim());
-        driver.setPhone(request.phone().trim());
-        driver.setLicenseNumber(request.licenseNumber().trim().toUpperCase());
+        driver.setPhone(phone);
+        driver.setLicenseNumber(license);
         if (request.rating() != null) driver.setRating(request.rating());
         return DriverResponse.from(drivers.save(driver));
     }
@@ -55,9 +60,12 @@ public class DriverService {
     public DriverResponse update(Long id, UpdateDriverRequest request, String email) {
         Driver driver = find(id);
         authorize(driver, actor(email));
+        String phone = request.phone().trim();
+        String license = request.licenseNumber().trim().toUpperCase();
+        ensureUnique(phone, license, id);
         driver.setName(request.name().trim());
-        driver.setPhone(request.phone().trim());
-        driver.setLicenseNumber(request.licenseNumber().trim().toUpperCase());
+        driver.setPhone(phone);
+        driver.setLicenseNumber(license);
         driver.touch();
         return DriverResponse.from(drivers.save(driver));
     }
@@ -76,6 +84,19 @@ public class DriverService {
         Driver driver = find(id);
         authorize(driver, actor(email));
         drivers.delete(driver);
+    }
+
+    private void ensureUnique(String phone, String license, Long currentId) {
+        drivers.findByPhone(phone).ifPresent(existing -> {
+            if (!existing.getId().equals(currentId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Driver phone is already in use");
+            }
+        });
+        drivers.findByLicenseNumberIgnoreCase(license).ifPresent(existing -> {
+            if (!existing.getId().equals(currentId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Driver license number is already in use");
+            }
+        });
     }
 
     private User resolveOwner(Long ownerId, User actor) {
