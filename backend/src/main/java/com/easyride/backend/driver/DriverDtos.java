@@ -13,8 +13,7 @@ public final class DriverDtos {
     public record CreateDriverRequest(
             @NotBlank @Size(min = 2, max = 120) String name,
             @NotBlank @Pattern(regexp = "[6-9][0-9]{9}", message = "Phone must be a valid 10-digit Indian mobile number") String phone,
-            @NotBlank @Size(min = 4, max = 40) String licenseNumber,
-            Long ownerId) {}
+            @NotBlank @Size(min = 4, max = 40) String licenseNumber) {}
 
     public record UpdateDriverRequest(
             @NotBlank @Size(min = 2, max = 120) String name,
