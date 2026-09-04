@@ -41,8 +41,7 @@ public class DriverService {
 
     @Transactional
     public DriverResponse create(CreateDriverRequest request, String email) {
-        User actor = actor(email);
-        User owner = resolveOwner(request.ownerId(), actor);
+        User owner = requireAdmin(actor(email));
         String phone = request.phone().trim();
         String license = request.licenseNumber().trim().toUpperCase();
         ensureUnique(phone, license, null);
@@ -98,23 +97,11 @@ public class DriverService {
         });
     }
 
-    private User resolveOwner(Long ownerId, User actor) {
-        if (actor.getRole() == Role.MID_ADMIN) {
-            if (ownerId != null && !ownerId.equals(actor.getId())) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Mid Admin can only create owned drivers");
-            }
-            return actor;
-        }
-        if (actor.getRole() != Role.SUPER_ADMIN) {
+    private User requireAdmin(User actor) {
+        if (actor.getRole() != Role.MID_ADMIN && actor.getRole() != Role.SUPER_ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Driver management requires admin access");
         }
-        if (ownerId == null) return actor;
-        User owner = users.findById(ownerId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Owner not found"));
-        if (owner.getRole() == Role.USER) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Driver owner must be an admin");
-        }
-        return owner;
+        return actor;
     }
 
     private void authorize(Driver driver, User actor) {
