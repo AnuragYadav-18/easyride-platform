@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Optional;
 
 import static com.easyride.backend.driver.DriverDtos.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
@@ -42,13 +43,18 @@ class DriverServiceTest {
     }
 
     @Test
-    void midAdminCannotCreateForAnotherOwner() {
+    void createAlwaysUsesAuthenticatedAdminAsOwner() {
         when(users.findByEmailIgnoreCase("mid@example.com")).thenReturn(Optional.of(midAdmin));
+        when(drivers.findByPhone("9000000000")).thenReturn(Optional.empty());
+        when(drivers.findByLicenseNumberIgnoreCase("DL1234")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.create(request(2L, "DL1234"), "mid@example.com"))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("only create owned drivers");
-        verifyNoInteractions(drivers);
+        Driver saved = driver(midAdmin);
+        when(drivers.save(any(Driver.class))).thenReturn(saved);
+
+        DriverResponse response = service.create(request("DL1234"), "mid@example.com");
+
+        assertThat(response.ownerId()).isEqualTo(1L);
+        verify(drivers).save(argThat(d -> d.getOwner() == midAdmin));
     }
 
     @Test
@@ -56,7 +62,7 @@ class DriverServiceTest {
         when(users.findByEmailIgnoreCase("mid@example.com")).thenReturn(Optional.of(midAdmin));
         when(drivers.findByPhone("9000000000")).thenReturn(Optional.of(driver(otherAdmin)));
 
-        assertThatThrownBy(() -> service.create(request(null, "DL1234"), "mid@example.com"))
+        assertThatThrownBy(() -> service.create(request("DL1234"), "mid@example.com"))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Driver phone is already in use");
     }
@@ -67,7 +73,7 @@ class DriverServiceTest {
         when(drivers.findByLicenseNumberIgnoreCase("DL1234")).thenReturn(Optional.of(driver(otherAdmin)));
         when(drivers.findByPhone("9000000000")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.create(request(null, "dl1234"), "mid@example.com"))
+        assertThatThrownBy(() -> service.create(request("dl1234"), "mid@example.com"))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Driver license number is already in use");
     }
@@ -96,8 +102,8 @@ class DriverServiceTest {
         return d;
     }
 
-    private CreateDriverRequest request(Long ownerId, String license) {
-        return new CreateDriverRequest("Driver", "9000000000", license, ownerId);
+    private CreateDriverRequest request(String license) {
+        return new CreateDriverRequest("Driver", "9000000000", license);
     }
 
     private User user(String email, Long id, Role role) {
