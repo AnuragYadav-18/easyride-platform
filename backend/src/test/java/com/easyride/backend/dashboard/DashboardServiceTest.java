@@ -22,7 +22,7 @@ class DashboardServiceTest {
 
     @Test
     void midAdminUsesOwnerScopedAggregateQueries() {
-        User admin = user(10L, Role.MID_ADMIN, "admin@example.com");
+        User admin = mockUser(10L, Role.MID_ADMIN, "admin@example.com");
         when(users.findByEmailIgnoreCase("admin@example.com")).thenReturn(java.util.Optional.of(admin));
         when(vehicles.countByOwnerId(10L)).thenReturn(4L);
         when(vehicles.countGroupedByStatusForOwner(10L)).thenReturn(List.of(status(VehicleStatus.APPROVED, 3L), status(VehicleStatus.PENDING, 1L)));
@@ -62,17 +62,17 @@ class DashboardServiceTest {
 
     @Test
     void midAdminRejectsNonMidAdmin() {
-        User user = user(11L, Role.USER, "user@example.com");
+        User user = mockUser(11L, Role.USER, "user@example.com");
         when(users.findByEmailIgnoreCase("user@example.com")).thenReturn(java.util.Optional.of(user));
         assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.midAdmin("user@example.com"));
         verifyNoInteractions(vehicles, drivers);
     }
 
-    private User user(Long id, Role role, String email) {
-        User user = new User();
-        user.setId(id);
-        user.setRole(role);
-        user.setEmail(email);
+    private User mockUser(Long id, Role role, String email) {
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(id);
+        when(user.getRole()).thenReturn(role);
+        when(user.getEmail()).thenReturn(email);
         return user;
     }
 
