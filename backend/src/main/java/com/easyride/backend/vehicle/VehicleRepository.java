@@ -18,6 +18,10 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     @Query("select v.status as status, count(v) as count from Vehicle v where v.owner.id = :ownerId group by v.status")
     List<StatusCount> countGroupedByStatusForOwner(@Param("ownerId") Long ownerId);
 
+    List<Vehicle> findTop5ByOwnerIdOrderByUpdatedAtDesc(Long ownerId);
+
+    List<Vehicle> findTop5ByStatusOrderByUpdatedAtDesc(VehicleStatus status);
+
     Optional<Vehicle> findByRegistrationNumberIgnoreCase(String registrationNumber);
 
     @Modifying(flushAutomatically = true)
