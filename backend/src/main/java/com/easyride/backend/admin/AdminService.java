@@ -1,11 +1,14 @@
 package com.easyride.backend.admin;
 
+import com.easyride.backend.driver.DriverRepository;
 import com.easyride.backend.user.Role;
 import com.easyride.backend.user.User;
 import com.easyride.backend.user.UserRepository;
+import com.easyride.backend.vehicle.VehicleRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -17,10 +20,18 @@ import static com.easyride.backend.admin.AdminDtos.MidAdminResponse;
 public class AdminService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final VehicleRepository vehicles;
+    private final DriverRepository drivers;
 
-    public AdminService(UserRepository users, PasswordEncoder passwordEncoder) {
+    public AdminService(
+            UserRepository users,
+            PasswordEncoder passwordEncoder,
+            VehicleRepository vehicles,
+            DriverRepository drivers) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.vehicles = vehicles;
+        this.drivers = drivers;
     }
 
     public List<MidAdminResponse> listMidAdmins() {
@@ -61,12 +72,22 @@ public class AdminService {
         return MidAdminResponse.from(users.save(user));
     }
 
-    public void deleteMidAdmin(Long id) {
-        findMidAdmin(id);
-        throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Mid Admin deletion is temporarily disabled until vehicle and driver ownership transfer is implemented"
-        );
+    @Transactional
+    public void deleteMidAdmin(Long id, String superAdminEmail) {
+        User midAdmin = findMidAdmin(id);
+        User superAdmin = users.findByEmailIgnoreCase(superAdminEmail.trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Super Admin account not found"));
+
+        if (superAdmin.getRole() != Role.SUPER_ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Super Admin account required");
+        }
+        if (superAdmin.getId().equals(midAdmin.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A Super Admin cannot be deleted as a Mid Admin");
+        }
+
+        vehicles.transferOwnership(midAdmin.getId(), superAdmin.getId());
+        drivers.transferOwnership(midAdmin.getId(), superAdmin.getId());
+        users.delete(midAdmin);
     }
 
     private User findMidAdmin(Long id) {
