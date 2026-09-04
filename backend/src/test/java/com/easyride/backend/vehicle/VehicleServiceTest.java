@@ -25,12 +25,14 @@ class VehicleServiceTest {
     private VehicleService service;
     private User midAdmin;
     private User otherAdmin;
+    private User superAdmin;
 
     @BeforeEach
     void setUp() {
         service = new VehicleService(vehicles, users);
         midAdmin = user("mid@example.com", 1L, Role.MID_ADMIN);
         otherAdmin = user("other@example.com", 2L, Role.MID_ADMIN);
+        superAdmin = user("super@example.com", 3L, Role.SUPER_ADMIN);
     }
 
     @Test
@@ -45,14 +47,31 @@ class VehicleServiceTest {
     }
 
     @Test
-    void midAdminCannotCreateForAnotherOwner() {
+    void createAlwaysUsesAuthenticatedMidAdminAsOwner() {
         when(users.findByEmailIgnoreCase("mid@example.com")).thenReturn(Optional.of(midAdmin));
-        CreateVehicleRequest request = request(2L, "KA01AB1234");
+        CreateVehicleRequest request = request("KA01AB1234");
+        Vehicle saved = vehicle(midAdmin);
+        when(vehicles.save(any(Vehicle.class))).thenReturn(saved);
 
-        assertThatThrownBy(() -> service.create(request, "mid@example.com"))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("only create owned vehicles");
-        verifyNoInteractions(vehicles);
+        service.create(request, "mid@example.com");
+
+        verify(vehicles).save(argThat(v -> v.getOwner() == midAdmin
+                && v.getStatus() == VehicleStatus.PENDING
+                && !v.isAvailable()));
+    }
+
+    @Test
+    void newVehicleStatusCannotBeControlledByRequest() {
+        when(users.findByEmailIgnoreCase("mid@example.com")).thenReturn(Optional.of(midAdmin));
+        Vehicle saved = vehicle(midAdmin);
+        saved.setStatus(VehicleStatus.PENDING);
+        saved.setAvailable(false);
+        when(vehicles.save(any(Vehicle.class))).thenReturn(saved);
+
+        VehicleResponse response = service.create(request("KA01AB1234"), "mid@example.com");
+
+        assertThat(response.status()).isEqualTo(VehicleStatus.PENDING);
+        assertThat(response.available()).isFalse();
     }
 
     @Test
@@ -68,11 +87,38 @@ class VehicleServiceTest {
     }
 
     @Test
+    void superAdminApprovalMakesVehicleAvailable() {
+        Vehicle vehicle = vehicle(midAdmin);
+        vehicle.setStatus(VehicleStatus.PENDING);
+        vehicle.setAvailable(false);
+        when(vehicles.findById(10L)).thenReturn(Optional.of(vehicle));
+        when(users.findByEmailIgnoreCase("super@example.com")).thenReturn(Optional.of(superAdmin));
+        when(vehicles.save(any(Vehicle.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VehicleResponse response = service.updateStatus(10L, VehicleStatus.APPROVED, "super@example.com");
+
+        assertThat(response.status()).isEqualTo(VehicleStatus.APPROVED);
+        assertThat(response.available()).isTrue();
+    }
+
+    @Test
+    void nonSuperAdminCannotChangeStatus() {
+        Vehicle vehicle = vehicle(midAdmin);
+        when(vehicles.findById(10L)).thenReturn(Optional.of(vehicle));
+        when(users.findByEmailIgnoreCase("mid@example.com")).thenReturn(Optional.of(midAdmin));
+
+        assertThatThrownBy(() -> service.updateStatus(10L, VehicleStatus.APPROVED, "mid@example.com"))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Only Super Admin can change vehicle status");
+        verify(vehicles, never()).save(any());
+    }
+
+    @Test
     void duplicateRegistrationIsRejected() {
         when(users.findByEmailIgnoreCase("mid@example.com")).thenReturn(Optional.of(midAdmin));
         when(vehicles.findByRegistrationNumberIgnoreCase("KA01AB1234")).thenReturn(Optional.of(vehicle(otherAdmin)));
 
-        assertThatThrownBy(() -> service.create(request(null, "ka01ab1234"), "mid@example.com"))
+        assertThatThrownBy(() -> service.create(request("ka01ab1234"), "mid@example.com"))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Registration number is already in use");
     }
@@ -90,9 +136,9 @@ class VehicleServiceTest {
         return v;
     }
 
-    private CreateVehicleRequest request(Long ownerId, String registration) {
+    private CreateVehicleRequest request(String registration) {
         return new CreateVehicleRequest("Toyota", "Innova", 2025, "SUV", "Diesel", 7, "Automatic", registration,
-                null, null, null, null, null, VehicleType.RIDE, null, null, ownerId);
+                null, null, null, null, null, VehicleType.RIDE, null, null);
     }
 
     private User user(String email, Long id, Role role) {
