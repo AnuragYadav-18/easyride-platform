@@ -1,0 +1,6 @@
+package com.easyride.backend.booking;
+import com.easyride.backend.user.*;import com.easyride.backend.vehicle.*;import org.junit.jupiter.api.Test;import org.junit.jupiter.api.extension.ExtendWith;import org.mockito.Mock;import org.mockito.junit.jupiter.MockitoExtension;import org.springframework.web.server.ResponseStatusException;import java.util.Optional;import static org.assertj.core.api.Assertions.assertThatThrownBy;import static org.mockito.Mockito.*;
+@ExtendWith(MockitoExtension.class) class BookingServiceTest{
+ @Mock BookingRepository bookings;@Mock UserRepository users;@Mock VehicleRepository vehicles;
+ @Test void directPendingToOngoingIsRejected(){User u=mock(User.class);when(u.getId()).thenReturn(1L);when(u.getRole()).thenReturn(Role.USER);when(users.findByEmailIgnoreCase("u@example.com")).thenReturn(Optional.of(u));Booking b=mock(Booking.class);when(b.getStatus()).thenReturn(BookingStatus.PENDING);when(b.getUser()).thenReturn(u);when(bookings.findById(1L)).thenReturn(Optional.of(b));BookingService service=new BookingService(bookings,users,vehicles);assertThatThrownBy(()->service.transition(1L,BookingStatus.ONGOING,"u@example.com")).isInstanceOf(ResponseStatusException.class).hasMessageContaining("Invalid booking status transition");verify(bookings,never()).save(any());}
+}
