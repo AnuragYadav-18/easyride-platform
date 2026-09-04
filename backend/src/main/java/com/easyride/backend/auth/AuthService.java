@@ -64,7 +64,7 @@ public class AuthService {
         return UserResponse.from(findByEmail(currentEmail));
     }
 
-    public UserResponse updateProfile(String currentEmail, UpdateProfileRequest request) {
+    public AuthResponse updateProfile(String currentEmail, UpdateProfileRequest request) {
         User user = findByEmail(currentEmail);
         String email = request.email().trim().toLowerCase();
         if (!email.equalsIgnoreCase(user.getEmail()) && users.existsByEmailIgnoreCase(email)) {
@@ -78,7 +78,8 @@ public class AuthService {
             user.setPasswordHash(passwordEncoder.encode(request.password()));
         }
         user.touch();
-        return UserResponse.from(users.save(user));
+        User saved = users.save(user);
+        return authenticate(saved);
     }
 
     private User findByEmail(String email) {
