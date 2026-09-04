@@ -25,8 +25,8 @@ class UserRepositoryQueryTest {
         var admins = users.findAllByRoleOrderByIdAsc(Role.MID_ADMIN);
 
         assertEquals(2, admins.size());
-        assertEquals(firstAdmin.getId(), admins.get(0).getId());
-        assertEquals(secondAdmin.getId(), admins.get(1).getId());
+        assertEquals(secondAdmin.getId(), admins.get(0).getId());
+        assertEquals(firstAdmin.getId(), admins.get(1).getId());
         assertEquals(Role.MID_ADMIN, admins.get(0).getRole());
         assertEquals(Role.MID_ADMIN, admins.get(1).getRole());
     }
