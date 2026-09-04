@@ -20,14 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest
 class OwnershipTransferRepositoryTest {
 
-    @Autowired
-    private UserRepository users;
-
-    @Autowired
-    private VehicleRepository vehicles;
-
-    @Autowired
-    private DriverRepository drivers;
+    @Autowired private UserRepository users;
+    @Autowired private VehicleRepository vehicles;
+    @Autowired private DriverRepository drivers;
 
     @Test
     void transfersVehiclesAndDriversToNewOwner() {
@@ -59,11 +54,8 @@ class OwnershipTransferRepositoryTest {
         assertThat(vehicles.transferOwnership(midAdmin.getId(), superAdmin.getId())).isEqualTo(1);
         assertThat(drivers.transferOwnership(midAdmin.getId(), superAdmin.getId())).isEqualTo(1);
 
-        Vehicle transferredVehicle = vehicles.findById(vehicle.getId()).orElseThrow();
-        Driver transferredDriver = drivers.findById(driver.getId()).orElseThrow();
-
-        assertThat(transferredVehicle.getOwner().getId()).isEqualTo(superAdmin.getId());
-        assertThat(transferredDriver.getOwner().getId()).isEqualTo(superAdmin.getId());
+        assertThat(vehicles.findById(vehicle.getId()).orElseThrow().getOwner().getId()).isEqualTo(superAdmin.getId());
+        assertThat(drivers.findById(driver.getId()).orElseThrow().getOwner().getId()).isEqualTo(superAdmin.getId());
         assertThat(vehicles.countByOwnerId(midAdmin.getId())).isZero();
         assertThat(drivers.countByOwnerId(midAdmin.getId())).isZero();
     }
