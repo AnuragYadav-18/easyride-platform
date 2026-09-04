@@ -37,7 +37,6 @@ public class AuthService {
         if (users.existsByPhone(request.phone())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account already exists with this mobile number");
         }
-
         User user = new User();
         user.setName(request.name().trim());
         user.setEmail(email);
@@ -48,27 +47,25 @@ public class AuthService {
         user.setCity(request.city());
         user.setDistrict(request.district());
         users.save(user);
-
         return authenticate(user);
     }
 
     public AuthResponse login(LoginRequest request) {
         String email = request.email().trim().toLowerCase();
         try {
-            authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(email, request.password()));
+            authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, request.password()));
         } catch (BadCredentialsException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
+        return authenticate(findByEmail(email));
+    }
 
-        User user = users.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
-        return authenticate(user);
+    public UserResponse getCurrentUser(String currentEmail) {
+        return UserResponse.from(findByEmail(currentEmail));
     }
 
     public UserResponse updateProfile(String currentEmail, UpdateProfileRequest request) {
-        User user = users.findByEmailIgnoreCase(currentEmail)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        User user = findByEmail(currentEmail);
         String email = request.email().trim().toLowerCase();
         if (!email.equalsIgnoreCase(user.getEmail()) && users.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already in use");
@@ -82,6 +79,11 @@ public class AuthService {
         }
         user.touch();
         return UserResponse.from(users.save(user));
+    }
+
+    private User findByEmail(String email) {
+        return users.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
     private AuthResponse authenticate(User user) {
