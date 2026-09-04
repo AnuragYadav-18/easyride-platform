@@ -13,7 +13,11 @@ public final class AuthDtos {
             @NotBlank @Size(min = 2, max = 120) String name,
             @NotBlank @Email @Size(max = 160) String email,
             @NotBlank @Pattern(regexp = "[6-9][0-9]{9}", message = "Phone must be a valid 10-digit Indian mobile number") String phone,
-            @NotBlank @Size(min = 8, max = 72) String password,
+            @NotBlank
+            @Size(min = 8, max = 72)
+            @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#$%^&*()_+\\-=\\[\\]{};':\"\\\\|,.<>\\/?]).*$",
+                    message = "Password must contain upper, lower, number and special character")
+            String password,
             @Size(max = 80) String state,
             @Size(max = 80) String city,
             @Size(max = 80) String district) {}
