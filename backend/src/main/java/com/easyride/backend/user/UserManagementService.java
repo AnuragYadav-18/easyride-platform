@@ -1,11 +1,11 @@
 package com.easyride.backend.user;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
 
 import static com.easyride.backend.user.UserDtos.UserSummary;
 
@@ -18,10 +18,9 @@ public class UserManagementService {
     }
 
     @Transactional(readOnly = true)
-    public List<UserSummary> listUsers() {
-        return users.findAllByRoleOrderByIdAsc(Role.USER).stream()
-                .map(UserSummary::from)
-                .toList();
+    public Page<UserSummary> listUsers(Pageable pageable) {
+        return users.findAllByRole(Role.USER, pageable)
+                .map(UserSummary::from);
     }
 
     @Transactional(readOnly = true)
