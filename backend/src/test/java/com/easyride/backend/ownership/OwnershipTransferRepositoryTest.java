@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
@@ -31,7 +33,7 @@ class OwnershipTransferRepositoryTest {
     void transfersVehiclesAndDriversToNewOwner() {
         User midAdmin = user("midadmin@example.com", "9000000001", Role.MID_ADMIN);
         User superAdmin = user("superadmin@example.com", "9000000002", Role.SUPER_ADMIN);
-        users.saveAllAndFlush(java.util.List.of(midAdmin, superAdmin));
+        users.saveAllAndFlush(List.of(midAdmin, superAdmin));
 
         Vehicle vehicle = new Vehicle();
         vehicle.setOwner(midAdmin);
@@ -56,9 +58,6 @@ class OwnershipTransferRepositoryTest {
 
         assertThat(vehicles.transferOwnership(midAdmin.getId(), superAdmin.getId())).isEqualTo(1);
         assertThat(drivers.transferOwnership(midAdmin.getId(), superAdmin.getId())).isEqualTo(1);
-
-        vehicles.flush();
-        drivers.flush();
 
         Vehicle transferredVehicle = vehicles.findById(vehicle.getId()).orElseThrow();
         Driver transferredDriver = drivers.findById(driver.getId()).orElseThrow();
