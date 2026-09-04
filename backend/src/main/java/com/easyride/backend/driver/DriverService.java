@@ -52,7 +52,6 @@ public class DriverService {
         driver.setName(request.name().trim());
         driver.setPhone(phone);
         driver.setLicenseNumber(license);
-        if (request.rating() != null) driver.setRating(request.rating());
         return DriverResponse.from(drivers.save(driver));
     }
 
