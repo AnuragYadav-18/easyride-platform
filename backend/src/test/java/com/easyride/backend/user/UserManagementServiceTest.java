@@ -5,6 +5,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -24,11 +27,13 @@ class UserManagementServiceTest {
 
     @BeforeEach void setUp() { service = new UserManagementService(users); }
 
-    @Test void listOnlyReturnsRegularUsers() {
+    @Test void listOnlyReturnsRegularUsersWithPagination() {
         User user = user(Role.USER);
-        when(users.findAllByRoleOrderByIdAsc(Role.USER)).thenReturn(List.of(user));
-        assertThat(service.listUsers()).hasSize(1);
-        verify(users).findAllByRoleOrderByIdAsc(Role.USER);
+        Pageable pageable = PageRequest.of(0, 20);
+        when(users.findAllByRole(Role.USER, pageable)).thenReturn(new PageImpl<>(List.of(user), pageable, 1));
+
+        assertThat(service.listUsers(pageable).getContent()).hasSize(1);
+        verify(users).findAllByRole(Role.USER, pageable);
         verify(users, never()).findAll();
     }
 
