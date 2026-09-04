@@ -54,7 +54,7 @@ public final class VehicleDtos {
     public record AvailabilityRequest(boolean available) {}
 
     public record VehicleResponse(
-            Long id, Long ownerId, String name, String model, Integer modelYear,
+            Long id, Long ownerId, String ownerName, String name, String model, Integer modelYear,
             String category, String fuel, Integer seats, String transmission,
             String registrationNumber, BigDecimal baseFare, BigDecimal perKm,
             BigDecimal pricePerDay, BigDecimal pricePerHour, String features,
@@ -62,7 +62,7 @@ public final class VehicleDtos {
             BigDecimal rating, Integer reviewCount, String badge, String imageUrl,
             Instant createdAt, Instant updatedAt) {
         public static VehicleResponse from(Vehicle v) {
-            return new VehicleResponse(v.getId(), v.getOwner().getId(), v.getName(), v.getModel(), v.getModelYear(),
+            return new VehicleResponse(v.getId(), v.getOwner().getId(), v.getOwner().getName(), v.getName(), v.getModel(), v.getModelYear(),
                     v.getCategory(), v.getFuel(), v.getSeats(), v.getTransmission(), v.getRegistrationNumber(),
                     v.getBaseFare(), v.getPerKm(), v.getPricePerDay(), v.getPricePerHour(), v.getFeatures(),
                     v.getVehicleType(), v.getStatus(), v.isAvailable(), v.getRating(), v.getReviewCount(),
