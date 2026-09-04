@@ -5,9 +5,15 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Optional;
+
 public interface DriverRepository extends JpaRepository<Driver, Long> {
 
     long countByOwnerId(Long ownerId);
+
+    Optional<Driver> findByPhone(String phone);
+
+    Optional<Driver> findByLicenseNumberIgnoreCase(String licenseNumber);
 
     @Modifying(flushAutomatically = true)
     @Query(value = "UPDATE drivers SET owner_id = :newOwnerId, updated_at = CURRENT_TIMESTAMP WHERE owner_id = :oldOwnerId", nativeQuery = true)
