@@ -281,111 +281,17 @@ function VehiclesPanel() {
           <div className="divide-y divide-border dark:divide-gray-700">
             {vehicles.map(v=>(
               <div key={v.id} className="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-4 flex-1 min-w-[220px]">
+                  <img src={v.image} alt="" className="w-16 h-12 rounded-lg object-cover"/>
+                  <div>
                     <p className="text-sm font-semibold text-primary dark:text-white">{v.name}</p>
-                    <span className={`badge ${v.vehicleType==='ride'?'bg-blue-100 text-accent':'bg-purple-100 text-purple-700'}`}>{v.vehicleType}</span>
-                    <span className={`badge ${v.status==='approved'?'bg-green-100 text-green-700':v.status==='rejected'?'bg-red-100 text-red-600':'bg-orange-100 text-orange-700'}`}>{v.status}</span>
+                    <p className="text-xs text-muted">{v.model} · {v.category} · {v.regNumber}</p>
+                    <p className="text-xs text-muted mt-1">{v.vehicleType} · {v.fuel} · {v.seats} seats</p>
                   </div>
-                  <p className="text-xs text-muted mt-0.5">{v.category} · {v.fuel} · {v.seats} seats · {v.regNumber}</p>
-                  {v.status==='rejected'&&v.rejectionReason&&(
-                    <p className="text-xs text-red-500 mt-1">Rejected: {v.rejectionReason}</p>
-                  )}
                 </div>
-                {v.status==='approved' && (
-                  <label className="flex items-center gap-2 cursor-pointer shrink-0">
-                    <span className="text-xs text-secondary dark:text-gray-400">Available</span>
-                    <div onClick={()=>handleToggle(v.id)}
-                      className={`w-10 h-5 rounded-full transition-colors cursor-pointer relative ${v.available?'bg-green-500':'bg-gray-300'}`}>
-                      <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${v.available?'translate-x-5':'translate-x-0.5'}`}/>
-                    </div>
-                  </label>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function DriversPanel() {
-  const { currentUser } = useAuth();
-  const toast = useGlobalToast();
-  const [drivers, setDrivers] = useState(()=>safeGet('er_drivers').filter(d=>d.addedBy===currentUser?.id));
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name:'', phone:'', license:'', rating:'4.5' });
-
-  const refresh = () => setDrivers(safeGet('er_drivers').filter(d=>d.addedBy===currentUser?.id));
-
-  const handleAdd = () => {
-    if (!form.name||!form.phone||!form.license) { return; }
-    const all = safeGet('er_drivers');
-    const newD = { id:'DR-'+Date.now().toString(36).toUpperCase(), ...form, addedBy:currentUser?.id, available:true, createdAt:new Date().toISOString() };
-    if (!safeSet('er_drivers', [newD,...all])) {
-      toast('Unable to save driver right now.','error');
-      return;
-    }
-    refresh(); setShowForm(false);
-    setForm({ name:'', phone:'', license:'', rating:'4.5' });
-    toast('Driver added!','success');
-  };
-
-  const handleToggle = (id) => {
-    const all = safeGet('er_drivers');
-    const updated = all.map(d=>d.id===id?{...d,available:!d.available}:d);
-    if (!safeSet('er_drivers', updated)) {
-      toast('Unable to update driver status.','error');
-      return;
-    }
-    refresh(); toast('Driver status updated.','success');
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="font-heading font-bold text-xl text-primary dark:text-white">My Drivers</h1>
-        <button onClick={()=>setShowForm(v=>!v)} className="btn-primary text-sm px-4 py-2"><Plus size={15}/> Add Driver</button>
-      </div>
-
-      {showForm && (
-        <div className="card dark:bg-gray-800 dark:border-gray-700 p-5">
-          <h2 className="font-heading font-semibold text-base text-primary dark:text-white mb-4">Add Driver</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-            {[
-              ['Full Name *','text','name','Rajesh Kumar'],
-              ['Phone *','tel','phone','9876543210'],
-              ['License No. *','text','license','KA0120190012345'],
-              ['Initial Rating','number','rating','4.5'],
-            ].map(([label,type,field,placeholder])=>(
-              <div key={field}>
-                <label className="block text-xs font-medium text-secondary dark:text-gray-400 mb-1">{label}</label>
-                <input type={type} value={form[field]} onChange={e=>setForm(f=>({...f,[field]:e.target.value}))} placeholder={placeholder} className="input-field dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"/>
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-3">
-            <button onClick={()=>setShowForm(false)} className="btn-secondary text-sm">Cancel</button>
-            <button onClick={handleAdd} className="btn-primary text-sm">Add Driver</button>
-          </div>
-        </div>
-      )}
-
-      <div className="card dark:bg-gray-800 dark:border-gray-700 overflow-hidden">
-        {drivers.length===0 ? (
-          <div className="p-10 text-center text-secondary text-sm">No drivers yet.</div>
-        ) : (
-          <div className="divide-y divide-border dark:divide-gray-700">
-            {drivers.map(d=>(
-              <div key={d.id} className="px-5 py-4 flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-sm font-semibold text-primary dark:text-white">{d.name}</p>
-                  <p className="text-xs text-muted">{d.phone} · License: {d.license} · ⭐ {d.rating}</p>
-                </div>
-                <div onClick={()=>handleToggle(d.id)}
-                  className={`w-10 h-5 rounded-full transition-colors cursor-pointer relative shrink-0 ${d.available?'bg-green-500':'bg-gray-300'}`}>
-                  <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${d.available?'translate-x-5':'translate-x-0.5'}`}/>
+                <div className="flex items-center gap-3">
+                  <span className={`badge ${v.status==='approved'?'bg-green-100 text-green-700':v.status==='rejected'?'bg-red-100 text-red-600':'bg-orange-100 text-orange-700'}`}>{v.status}</span>
+                  {v.status==='approved'&&<button onClick={()=>handleToggle(v.id)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${v.available?'bg-green-100 text-green-700':'bg-gray-100 text-gray-600'}`}>{v.available?'Available':'Unavailable'}</button>}
                 </div>
               </div>
             ))}
@@ -396,28 +302,13 @@ function DriversPanel() {
   );
 }
 
-export default function MidAdmin() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  return (
-    <div className="min-h-screen bg-gray-100 dark:bg-gray-950 flex">
-      <Sidebar open={sidebarOpen} setOpen={setSidebarOpen}/>
-      <div className="flex-1 lg:ml-64 flex flex-col">
-        <header className="bg-white dark:bg-gray-900 border-b border-border dark:border-gray-700 px-4 py-3 flex items-center gap-3 sticky top-0 z-20">
-          <button onClick={()=>setSidebarOpen(v=>!v)} className="lg:hidden p-2 text-secondary dark:text-gray-300">
-            <Menu size={20}/>
-          </button>
-          <h2 className="font-heading font-semibold text-sm text-primary dark:text-white">EasyRide · Mid Admin Panel</h2>
-          <div className="ml-auto"><span className="badge bg-purple-100 text-purple-700">Mid Admin</span></div>
-        </header>
-        <main className="flex-1 p-4 lg:p-6">
-          <Routes>
-            <Route index element={<Dashboard/>}/>
-            <Route path="vehicles" element={<VehiclesPanel/>}/>
-            <Route path="drivers"  element={<DriversPanel/>}/>
-            <Route path="*"        element={<Dashboard/>}/>
-          </Routes>
-        </main>
-      </div>
-    </div>
-  );
+function DriversPanel(){
+  const { currentUser }=useAuth(); const toast=useGlobalToast();
+  const [drivers,setDrivers]=useState(()=>safeGet('er_drivers').filter(d=>d.addedBy===currentUser?.id));
+  const [showForm,setShowForm]=useState(false); const [form,setForm]=useState({name:'',phone:'',license:''}); const [error,setError]=useState(''); const [loading,setLoading]=useState(false);
+  const refresh=()=>setDrivers(safeGet('er_drivers').filter(d=>d.addedBy===currentUser?.id));
+  const handleSubmit=()=>{if(!form.name||!form.phone||!form.license){setError('Please fill all required fields.');return;}setLoading(true);window.setTimeout(()=>{const all=safeGet('er_drivers');const newD={id:'DR-'+Date.now().toString(36).toUpperCase(),...form,licenseNumber:form.license,addedBy:currentUser?.id,available:true,createdAt:new Date().toISOString()};if(!safeSet('er_drivers',[newD,...all])){setError('Unable to save driver right now. Please try again.');setLoading(false);return;}refresh();setShowForm(false);setLoading(false);setForm({name:'',phone:'',license:''});toast('Driver added successfully!','success');},150);};
+  return <div className="space-y-5"><div className="flex items-center justify-between"><h1 className="font-heading font-bold text-xl text-primary dark:text-white">My Drivers</h1><button onClick={()=>{setShowForm(v=>!v);setError('')}} className="btn-primary text-sm px-4 py-2"><Plus size={15}/> Add Driver</button></div>{showForm&&<div className="card dark:bg-gray-800 dark:border-gray-700 p-5"><h2 className="font-heading font-semibold text-base text-primary dark:text-white mb-4">Add New Driver</h2>{error&&<p className="text-xs text-red-500 mb-3 flex items-center gap-1"><AlertCircle size={12}/>{error}</p>}<div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label className="block text-xs font-medium text-secondary dark:text-gray-400 mb-1">Name *</label><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} className="input-field dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"/></div><div><label className="block text-xs font-medium text-secondary dark:text-gray-400 mb-1">Phone *</label><input value={form.phone} onChange={e=>setForm(f=>({...f,phone:e.target.value}))} className="input-field dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"/></div><div><label className="block text-xs font-medium text-secondary dark:text-gray-400 mb-1">License Number *</label><input value={form.license} onChange={e=>setForm(f=>({...f,license:e.target.value}))} className="input-field dark:bg-gray-700 dark:border-gray-600 dark:text-white text-sm"/></div></div><div className="flex gap-3 mt-4"><button onClick={()=>setShowForm(false)} className="btn-secondary text-sm">Cancel</button><button onClick={handleSubmit} disabled={loading} className="btn-primary text-sm">{loading?'Saving…':'Add Driver'}</button></div></div>}<div className="card dark:bg-gray-800 dark:border-gray-700 overflow-hidden">{drivers.length===0?<div className="p-10 text-center text-secondary text-sm">No drivers yet. Add one above.</div>:<div className="divide-y divide-border dark:divide-gray-700">{drivers.map(d=><div key={d.id} className="px-5 py-4 flex items-center justify-between"><div><p className="text-sm font-semibold text-primary dark:text-white">{d.name}</p><p className="text-xs text-muted">{d.phone} · {d.license||d.licenseNumber}</p></div><span className={`badge ${d.available?'bg-green-100 text-green-700':'bg-gray-100 text-gray-600'}`}>{d.available?'Available':'Unavailable'}</span></div>)}</div>}</div></div>;
 }
+
+export default function MidAdmin(){ const [sidebarOpen,setSidebarOpen]=useState(false); return <div className="min-h-screen bg-gray-50 dark:bg-gray-950"><Sidebar open={sidebarOpen} setOpen={setSidebarOpen}/><main className="lg:ml-64 min-h-screen"><div className="lg:hidden p-4 border-b border-border dark:border-gray-800 bg-white dark:bg-gray-900"><button onClick={()=>setSidebarOpen(true)}><Menu size={20}/></button></div><div className="max-w-6xl mx-auto p-4 lg:p-8"><Routes><Route index element={<Dashboard/>}/><Route path="vehicles" element={<VehiclesPanel/>}/><Route path="drivers" element={<DriversPanel/>}/></Routes></div></main></div>; }
