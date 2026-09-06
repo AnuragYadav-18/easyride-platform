@@ -10,6 +10,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
+import java.util.List;
 import java.util.Optional;
 import static com.easyride.backend.vehicle.VehicleDtos.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,8 +19,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class) class VehicleServiceTest {
- @Mock VehicleRepository vehicles; @Mock UserRepository users; @Mock NotificationService notifications; private VehicleService service; private User midAdmin; private User otherAdmin; private User superAdmin;
- @BeforeEach void setUp(){service=new VehicleService(vehicles,users,notifications);midAdmin=user("mid@example.com",1L,Role.MID_ADMIN);otherAdmin=user("other@example.com",2L,Role.MID_ADMIN);superAdmin=user("super@example.com",3L,Role.SUPER_ADMIN);}
+ @Mock VehicleRepository vehicles; @Mock UserRepository users; @Mock NotificationService notifications; private VehicleService service; private User midAdmin; private User otherAdmin; private User superAdmin; private User customer;
+ @BeforeEach void setUp(){service=new VehicleService(vehicles,users,notifications);midAdmin=user("mid@example.com",1L,Role.MID_ADMIN);otherAdmin=user("other@example.com",2L,Role.MID_ADMIN);superAdmin=user("super@example.com",3L,Role.SUPER_ADMIN);customer=user("user@example.com",4L,Role.USER);}
+ @Test void customerListUsesApprovedAvailableVehicles(){Vehicle v=vehicle(midAdmin);v.setStatus(VehicleStatus.APPROVED);v.setAvailable(true);when(users.findByEmailIgnoreCase("user@example.com")).thenReturn(Optional.of(customer));when(vehicles.findByStatusAndAvailableTrueOrderByUpdatedAtDesc(VehicleStatus.APPROVED)).thenReturn(List.of(v));assertThat(service.list("user@example.com",false)).hasSize(1);verify(vehicles).findByStatusAndAvailableTrueOrderByUpdatedAtDesc(VehicleStatus.APPROVED);verify(vehicles,never()).findAll();}
  @Test void midAdminCannotReadAnotherOwnersVehicle(){Vehicle v=vehicle(otherAdmin);when(vehicles.findById(10L)).thenReturn(Optional.of(v));when(users.findByEmailIgnoreCase("mid@example.com")).thenReturn(Optional.of(midAdmin));assertThatThrownBy(()->service.get(10L,"mid@example.com")).isInstanceOf(ResponseStatusException.class).hasMessageContaining("You do not own this vehicle");}
  @Test void createAlwaysUsesAuthenticatedMidAdminAsOwner(){when(users.findByEmailIgnoreCase("mid@example.com")).thenReturn(Optional.of(midAdmin));when(vehicles.save(any(Vehicle.class))).thenReturn(vehicle(midAdmin));service.create(request("KA01AB1234"),"mid@example.com");verify(vehicles).save(argThat(v->v.getOwner()==midAdmin&&v.getStatus()==VehicleStatus.PENDING&&!v.isAvailable()));}
  @Test void newVehicleStatusCannotBeControlledByRequest(){when(users.findByEmailIgnoreCase("mid@example.com")).thenReturn(Optional.of(midAdmin));Vehicle saved=vehicle(midAdmin);saved.setStatus(VehicleStatus.PENDING);saved.setAvailable(false);when(vehicles.save(any(Vehicle.class))).thenReturn(saved);VehicleResponse response=service.create(request("KA01AB1234"),"mid@example.com");assertThat(response.status()).isEqualTo(VehicleStatus.PENDING);assertThat(response.available()).isFalse();}
