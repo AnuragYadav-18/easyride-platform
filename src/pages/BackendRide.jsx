@@ -44,7 +44,7 @@ export default function BackendRide() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    vehicleApi.list().then(items => setVehicles(items.filter(v => v.vehicleType === 'ride' && v.available)))
+    vehicleApi.list().then(items => setVehicles(items.filter(v => String(v.vehicleType || '').toUpperCase() === 'RIDE' && v.available)))
       .catch(e => setError(e.message))
       .finally(() => setLoading(false))
   }, [])

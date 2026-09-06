@@ -20,7 +20,7 @@ export default function BackendRental() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    vehicleApi.list().then(items => setVehicles(items.filter(v => v.vehicleType === 'rental' && v.available)))
+    vehicleApi.list().then(items => setVehicles(items.filter(v => String(v.vehicleType || '').toUpperCase() === 'RENTAL' && v.available)))
       .catch(e => setError(e.message))
       .finally(() => setLoading(false))
   }, [])
