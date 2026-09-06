@@ -1,5 +1,6 @@
 package com.easyride.backend.dashboard;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -20,11 +21,24 @@ public final class DashboardDtos {
             Instant updatedAt
     ) {}
 
+    public record BookingSummary(
+            Long id,
+            String type,
+            String status,
+            BigDecimal totalPrice,
+            Long vehicleId,
+            String vehicleName,
+            Instant createdAt
+    ) {}
+
     public record MidAdminDashboardResponse(
             long vehicleCount,
             Map<String, Long> vehicleStatusCounts,
             long driverCount,
-            List<VehicleSummary> recentVehicles
+            long bookingCount,
+            BigDecimal revenue,
+            List<VehicleSummary> recentVehicles,
+            List<BookingSummary> recentBookings
     ) {}
 
     public record SuperAdminDashboardResponse(
@@ -34,6 +48,8 @@ public final class DashboardDtos {
             long vehicleCount,
             Map<String, Long> vehicleStatusCounts,
             long driverCount,
+            long bookingCount,
+            BigDecimal revenue,
             List<VehicleSummary> pendingVehicles
     ) {}
 }
