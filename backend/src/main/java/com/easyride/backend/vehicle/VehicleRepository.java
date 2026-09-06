@@ -22,6 +22,8 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
 
     List<Vehicle> findTop5ByStatusOrderByUpdatedAtDesc(VehicleStatus status);
 
+    List<Vehicle> findByStatusAndAvailableTrueOrderByUpdatedAtDesc(VehicleStatus status);
+
     Optional<Vehicle> findByRegistrationNumberIgnoreCase(String registrationNumber);
 
     @Modifying(flushAutomatically = true)
