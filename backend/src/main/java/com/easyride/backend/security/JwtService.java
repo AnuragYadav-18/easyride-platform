@@ -19,8 +19,11 @@ public class JwtService {
 
     public JwtService(@Value("${app.jwt.secret}") String secret,
                       @Value("${app.jwt.expiration-ms:3600000}") long expirationMillis) {
-        if (secret == null || secret.length() < 32) {
-            throw new IllegalArgumentException("JWT secret must be at least 32 characters long");
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalArgumentException("JWT secret must be at least 32 bytes long");
+        }
+        if (expirationMillis <= 0) {
+            throw new IllegalArgumentException("JWT expiration must be greater than zero");
         }
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMillis = expirationMillis;
@@ -43,7 +46,8 @@ public class JwtService {
 
     public boolean isTokenValid(String token, String username) {
         try {
-            return username.equals(extractUsername(token))
+            return username != null
+                    && username.equals(extractUsername(token))
                     && !extractClaim(token, Claims::getExpiration).before(new Date());
         } catch (RuntimeException ex) {
             return false;
